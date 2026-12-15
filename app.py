@@ -1,11 +1,10 @@
 """
-Mars Mission Simulator AI
-Tagline: "Your Mission. Your Decisions. Your Journey to Mars."
+Mars Mission Simulator & Space Explorer AI
+Tagline: "Your Mission. Your Decisions. Your Journey to Mars & Beyond."
 
 An educational, beginner-friendly Streamlit web application powered by Groq AI,
-Plotly, Requests, and Pillow. All simulations, cost figures, and events are
-fictional for educational exploration and do not represent official NASA
-operations or real-time Mars events.
+Plotly, Requests, and Pillow. Supports both English and Hinglish (Roman Urdu),
+Mars mission planning, and a Solar System, Stars & Sky Visual Explorer.
 """
 
 import io
@@ -23,22 +22,18 @@ from groq import Groq, APIError, APIConnectionError, RateLimitError
 from PIL import Image, ImageDraw, ImageFont
 
 # ---------------------------------------------------------------------------
-# 1. CONFIGURATION & CONSTANTS (EASY TO CHANGE IN ONE PLACE)
+# 1. CONFIGURATION & CONSTANTS
 # ---------------------------------------------------------------------------
-load_dotenv()  # Load variables from a local .env file during local development
+load_dotenv()
 
-APP_TITLE = "Mars Mission Simulator AI"
-APP_TAGLINE = "Your Mission. Your Decisions. Your Journey to Mars."
-
-# Change this model name anytime to use another supported Groq text model
+APP_TITLE = "Mars Mission Simulator & Space Explorer AI"
+APP_TAGLINE = "Your Mission. Your Decisions. Your Journey to Mars & Beyond."
 DEFAULT_GROQ_MODEL = "llama-3.3-70b-versatile"
-
-# Request timeout in seconds for external image downloads
 IMAGE_REQUEST_TIMEOUT = 6
 
-# Navigation sections in exact order
 NAV_SECTIONS = [
     "Home Dashboard",
+    "Solar System, Stars & Sky",
     "Create Mission",
     "Mission Objectives",
     "Budget Manager",
@@ -86,7 +81,6 @@ BUDGET_CATEGORIES = [
     "Contingency reserve",
 ]
 
-# Verified public image URLs from NASA / Wikimedia Commons with Pillow fallback
 IMAGE_SOURCES: dict[str, dict[str, str]] = {
     "mars_hero": {
         "url": "https://upload.wikimedia.org/wikipedia/commons/7/7e/Context_mapmerbsol2239.jpg",
@@ -123,6 +117,50 @@ IMAGE_SOURCES: dict[str, dict[str, str]] = {
         "title": "SCIENCE PAYLOAD & SENSORS",
         "subtitle": "Spectrometry, Imaging & Radar",
         "accent": "#56CFE1",
+    },
+}
+
+# Catalog for Solar System, Stars & Sky Explorer
+SPACE_OBJECTS_CATALOG: dict[str, dict[str, Any]] = {
+    "Moon (Chand / Earth's Satellite)": {
+        "visual_type": "moon",
+        "color_desc": "Silvery-Grey & Charcoal Craters",
+        "size_desc": "Diameter: ~3,474 km (About 1/4th the width of Earth)",
+        "temp_desc": "+120 °C (Day) to -130 °C (Night)",
+        "summary_en": "Earth's only natural satellite, covered in impact craters, dark volcanic plains (maria), and water ice in permanently shadowed polar craters.",
+        "summary_hi": "Moon (Chand) Earth ka wahid natural satellite hai. Is ki satah (surface) par bohat zyada craters aur grey dust hai, aur poles par water ice bhi milti hai.",
+    },
+    "Jupiter (Gas Giant Planet)": {
+        "visual_type": "jupiter",
+        "color_desc": "Cream, Orange, Brown & Rust Bands + Great Red Spot",
+        "size_desc": "Diameter: ~139,820 km (11x wider than Earth — largest planet in Solar System)",
+        "temp_desc": "Cloud tops around -110 °C",
+        "summary_en": "A massive gas giant made mostly of hydrogen and helium, famous for colorful cloud bands, the giant Great Red Spot storm, and over 90 moons.",
+        "summary_hi": "Jupiter hamare Solar System ka sabse bada planet hai. Ye gas (hydrogen aur helium) se bana hai aur is par orange-white pattiyan aur aik bohot bada toofan 'Great Red Spot' hai.",
+    },
+    "Sun (Hamara Suraj - Yellow Dwarf Star)": {
+        "visual_type": "sun",
+        "color_desc": "Brilliant White-Yellow (Appears Yellow/Orange from Earth)",
+        "size_desc": "Diameter: ~1.39 million km (109x wider than Earth)",
+        "temp_desc": "Surface: ~5,500 °C | Core: ~15 million °C",
+        "summary_en": "A G-type main-sequence star at the center of our Solar System whose nuclear fusion provides heat and light for life on Earth.",
+        "summary_hi": "Sun (Suraj) aik medium size ka star hai jo Solar System ke beech mein hai. Is ke andar nuclear fusion se roshni aur garmi paida hoti hai.",
+    },
+    "Stars: Colors, Sizes & Types (Sitaray)": {
+        "visual_type": "stars_comparison",
+        "color_desc": "Blue (Hottest) → White → Yellow → Orange → Red (Coolest)",
+        "size_desc": "From small Red Dwarfs (~0.1x Sun) to Red Supergiants (1,000x+ Sun)",
+        "temp_desc": "~3,000 °C (Red Stars) up to >30,000 °C (Blue Stars)",
+        "summary_en": "Stars come in many sizes and colors depending on their surface temperature and mass. Hot massive stars shine blue-white, while cooler stars glow orange or red.",
+        "summary_hi": "Sitaron (Stars) ka rang aur size unke temperature par depend karta hai: sabse garam sitaray Blue/White hotay hain, medium Yellow (jaise Suraj), aur thanday sitaray Red/Orange dikhte hain.",
+    },
+    "Night Sky, Constellations & Milky Way": {
+        "visual_type": "night_sky",
+        "color_desc": "Deep Indigo-Black Sky with Multi-Colored Stars & Milky Way Band",
+        "size_desc": "Milky Way Galaxy is ~100,000 light-years across with 100+ billion stars",
+        "temp_desc": "Deep space background ~ -270 °C (2.7 K)",
+        "summary_en": "When you look up at a dark night sky, you see stars at different distances, star patterns (constellations), planets, and the glowing band of our Milky Way galaxy.",
+        "summary_hi": "Raat ke aasman (Night Sky) mein jo chamaktay sitaray aur doodhiya patti (Milky Way) dikhti hai, wo hamari apni galaxy ke arabon sitaray aur planets hain.",
     },
 }
 
@@ -212,8 +250,7 @@ ENVIRONMENT_TOPICS: list[dict[str, str]] = [
         "explanation": (
             "Mars's thin atmosphere is composed primarily of carbon dioxide (~95% CO₂), along with "
             "molecular nitrogen (~2.6–2.7%), argon (~1.6–1.9%), and trace amounts of oxygen (~0.13–0.17%), "
-            "carbon monoxide, and water vapor. Seasonal CO₂ freezing and sublimation at the poles slightly "
-            "shifts atmospheric gas balance throughout the Martian year."
+            "carbon monoxide, and water vapor."
         ),
         "fact": "Humans cannot breathe Martian air directly due to its low pressure and tiny oxygen fraction, though technology can split CO₂ to produce oxygen.",
     },
@@ -223,8 +260,7 @@ ENVIRONMENT_TOPICS: list[dict[str, str]] = [
         "image_key": "mars_hero",
         "explanation": (
             "Surface atmospheric pressure on Mars averages around 6.1 to 6.4 millibars (less than 1% of "
-            "Earth's sea-level pressure of ~1,013 millibars). Pressure changes with elevation—lower on high "
-            "volcanoes and higher in deep basins like Hellas Planitia—and varies seasonally as CO₂ condenses onto polar caps."
+            "Earth's sea-level pressure of ~1,013 millibars). Pressure changes with elevation and varies seasonally."
         ),
         "fact": "Because surface pressure is so low, liquid water generally boils or sublimates quickly rather than staying stable on the surface.",
     },
@@ -234,8 +270,7 @@ ENVIRONMENT_TOPICS: list[dict[str, str]] = [
         "image_key": "mars_rover",
         "explanation": (
             "Mars's mean surface gravity is about 3.71 to 3.73 m/s², which is roughly 38% of Earth's "
-            "surface gravity (about one-third as strong). While objects weigh less on Mars, their mass "
-            "and inertia remain unchanged, which still affects braking, rover traction, and handling."
+            "surface gravity (about one-third as strong)."
         ),
         "fact": "A 100 kg rover on Earth still has 100 kg of mass on Mars, even though its weight force is only about 37–38% of its Earth weight.",
     },
@@ -245,10 +280,9 @@ ENVIRONMENT_TOPICS: list[dict[str, str]] = [
         "image_key": "dust_storm",
         "explanation": (
             "Fine iron-oxide dust coats much of Mars. Sunlight warms dust particles suspended in the thin "
-            "air, creating winds and convective lifting that drive local dust devils, regional storms, and "
-            "occasional global dust storms—most often during southern spring and summer when Mars is closer to the Sun."
+            "air, driving local dust devils, regional storms, and occasional global dust storms."
         ),
-        "fact": "Even during a severe Martian dust storm, winds are usually gentler than hurricane winds on Earth because the air is so thin, yet fine dust blocks sunlight and coats solar panels.",
+        "fact": "Even during a severe Martian dust storm, fine dust blocks sunlight and coats solar panels, reducing electrical power.",
     },
     {
         "topic": "Water ice",
@@ -256,8 +290,7 @@ ENVIRONMENT_TOPICS: list[dict[str, str]] = [
         "image_key": "mars_spacecraft",
         "explanation": (
             "Substantial water ice exists at Mars's north and south polar ice caps, mixed with dust, as "
-            "well as buried beneath the surface in mid-to-high latitudes and within hydrated minerals. "
-            "Seasonal frosts also form on cooler surfaces depending on latitude and time of year."
+            "well as buried beneath the surface in mid-to-high latitudes."
         ),
         "fact": "Mars's polar caps contain both water ice and seasonal dry ice (frozen carbon dioxide).",
     },
@@ -267,8 +300,7 @@ ENVIRONMENT_TOPICS: list[dict[str, str]] = [
         "image_key": "mars_surface",
         "explanation": (
             "Mars features ancient cratered highlands, vast volcanic plains, giant shield volcanoes like "
-            "Olympus Mons, and the Valles Marineris canyon system. Clay minerals, sulfates, and ancient "
-            "valley networks point to past volcanic, impact, wind, and water-related processes."
+            "Olympus Mons, and the Valles Marineris canyon system."
         ),
         "fact": "Olympus Mons is the largest known volcano in the solar system, rising roughly 21–22 km above Mars's reference datum.",
     },
@@ -277,9 +309,8 @@ ENVIRONMENT_TOPICS: list[dict[str, str]] = [
         "icon": "⏳",
         "image_key": "mars_hero",
         "explanation": (
-            "A Martian solar day—called a 'sol'—lasts about 24 hours and 39 minutes (sidereal rotation "
-            "is ~24 hours 37 minutes). Because Mars orbits farther from the Sun (about 1.52 AU on average), "
-            "one Martian year takes about 669–670 sols, or roughly 687 Earth days, with seasons of unequal length due to orbital eccentricity."
+            "A Martian solar day—called a 'sol'—lasts about 24 hours and 39 minutes. "
+            "One Martian year takes about 669–670 sols, or roughly 687 Earth days."
         ),
         "fact": "A single day on Mars is only about 40 minutes longer than a day on Earth, while a Martian year lasts nearly two Earth years.",
     },
@@ -288,170 +319,29 @@ ENVIRONMENT_TOPICS: list[dict[str, str]] = [
         "icon": "☢️",
         "image_key": "instruments",
         "explanation": (
-            "Mars lacks a strong global intrinsic magnetic field like Earth's and has a very thin atmosphere, "
-            "allowing higher levels of galactic cosmic rays and solar energetic particles to reach orbital "
-            "altitudes and the surface. Radiation exposure varies with solar activity, altitude, and shielding."
+            "Mars lacks a strong global magnetic field and has a very thin atmosphere, allowing higher "
+            "levels of cosmic rays and solar particles to reach the surface."
         ),
-        "fact": "Regolith, rock layers, and subsurface shelters provide natural shielding against space radiation on the Martian surface.",
+        "fact": "Regolith, rock layers, and subsurface shelters provide natural shielding against space radiation on Mars.",
     },
 ]
 
 EQUIPMENT_CATALOG: list[dict[str, Any]] = [
-    # Scientific Instruments
-    {
-        "id": "hi_res_cam",
-        "category": "Scientific Instruments",
-        "name": "High-resolution camera",
-        "icon": "📷",
-        "image_key": "instruments",
-        "cost_mc": 55,
-        "description": "Captures detailed color and stereo images of rock strata, outcrops, and surrounding terrain.",
-        "scientific_purpose": "Identifies sedimentary layers, mineral textures, and geological features from orbit or surface.",
-    },
-    {
-        "id": "spectrometer",
-        "category": "Scientific Instruments",
-        "name": "Spectrometer",
-        "icon": "🌈",
-        "image_key": "instruments",
-        "cost_mc": 75,
-        "description": "Analyzes reflected or emitted light/wavelengths to identify chemical elements and minerals.",
-        "scientific_purpose": "Determines rock composition, hydrated minerals, and atmospheric gas signatures.",
-    },
-    {
-        "id": "soil_analyzer",
-        "category": "Scientific Instruments",
-        "name": "Soil analysis instrument",
-        "icon": "🧫",
-        "image_key": "instruments",
-        "cost_mc": 85,
-        "description": "Inspects regolith and rock powder for mineralogy, chemistry, and potential organic compounds.",
-        "scientific_purpose": "Evaluates past habitability and soil properties relevant to science and resource use.",
-    },
-    {
-        "id": "weather_sensors",
-        "category": "Scientific Instruments",
-        "name": "Weather monitoring sensors",
-        "icon": "🌡️",
-        "image_key": "dust_storm",
-        "cost_mc": 45,
-        "description": "Measures temperature, wind speed/direction, pressure, humidity, and airborne dust opacity.",
-        "scientific_purpose": "Tracks daily weather, seasonal cycles, and dust storm behavior.",
-    },
-    {
-        "id": "gpr",
-        "category": "Scientific Instruments",
-        "name": "Ground-penetrating radar",
-        "icon": "📡",
-        "image_key": "mars_surface",
-        "cost_mc": 80,
-        "description": "Sends radar pulses into the ground to map subsurface rock layers and buried ice.",
-        "scientific_purpose": "Detects hidden stratigraphy and subsurface water ice without deep excavation.",
-    },
-    # Power Systems
-    {
-        "id": "solar_panels",
-        "category": "Power Systems",
-        "name": "Solar panels",
-        "icon": "☀️",
-        "image_key": "mars_spacecraft",
-        "cost_mc": 50,
-        "description": "Photovoltaic arrays that generate electricity from sunlight during daytime operations.",
-        "scientific_purpose": "Provides renewable electrical power, though output drops at night, in winter, or during dust storms.",
-    },
-    {
-        "id": "radioisotope_power",
-        "category": "Power Systems",
-        "name": "Radioisotope power system",
-        "icon": "🔋",
-        "image_key": "mars_rover",
-        "cost_mc": 130,
-        "description": "Generates continuous electrical power and waste heat from radioactive decay.",
-        "scientific_purpose": "Keeps spacecraft or rovers operating through nights, polar winters, and heavy dust storms.",
-    },
-    # Communication Systems
-    {
-        "id": "high_gain_antenna",
-        "category": "Communication Systems",
-        "name": "High-gain antenna",
-        "icon": "📶",
-        "image_key": "mars_spacecraft",
-        "cost_mc": 55,
-        "description": "Directional dish antenna for transmitting higher-bandwidth science data across interplanetary distances.",
-        "scientific_purpose": "Sends images, telemetry, and measurement datasets back to Earth or orbital links.",
-    },
-    {
-        "id": "comm_relay",
-        "category": "Communication Systems",
-        "name": "Communication relay system",
-        "icon": "🛰️",
-        "image_key": "mars_hero",
-        "cost_mc": 65,
-        "description": "Uses orbiting or surface relay nodes to route commands and data reliably.",
-        "scientific_purpose": "Improves data return volume and link reliability despite Mars's rotation and light-time delay.",
-    },
-    # Mobility and Exploration
-    {
-        "id": "robotic_rover",
-        "category": "Mobility and Exploration",
-        "name": "Robotic rover",
-        "icon": "🚜",
-        "image_key": "mars_rover",
-        "cost_mc": 140,
-        "description": "Wheeled mobile platform designed to traverse rocks, slopes, and regolith across multiple sites.",
-        "scientific_purpose": "Enables mobile investigation of diverse outcrops and environmental zones.",
-    },
-    {
-        "id": "robotic_arm",
-        "category": "Mobility and Exploration",
-        "name": "Robotic arm",
-        "icon": "🦾",
-        "image_key": "mars_rover",
-        "cost_mc": 70,
-        "description": "Articulated manipulator arm that positions close-up cameras, contact sensors, and tools.",
-        "scientific_purpose": "Allows precise close-range inspection and sample handling on specific targets.",
-    },
-    {
-        "id": "drill_system",
-        "category": "Mobility and Exploration",
-        "name": "Drill and sample collection system",
-        "icon": "⛏️",
-        "image_key": "instruments",
-        "cost_mc": 95,
-        "description": "Rotary/percussive drill and sample handling mechanism for extracting rock cores or regolith.",
-        "scientific_purpose": "Accesses fresher material beneath weathered surface dust and radiation.",
-    },
-    # Landing and Navigation
-    {
-        "id": "landing_sensors",
-        "category": "Landing and Navigation",
-        "name": "Landing sensors",
-        "icon": "🎯",
-        "image_key": "mars_spacecraft",
-        "cost_mc": 65,
-        "description": "Radar altimeters, inertial units, and descent sensors that measure altitude, velocity, and attitude.",
-        "scientific_purpose": "Supports controlled entry, descent, and touchdown on the Martian surface.",
-    },
-    {
-        "id": "nav_cameras",
-        "category": "Landing and Navigation",
-        "name": "Navigation cameras",
-        "icon": "👁️",
-        "image_key": "mars_surface",
-        "cost_mc": 40,
-        "description": "Wide-angle cameras that map obstacles, boulders, and slopes around the vehicle.",
-        "scientific_purpose": "Helps operators and onboard software steer safely around hazards.",
-    },
-    {
-        "id": "auto_nav",
-        "category": "Landing and Navigation",
-        "name": "Autonomous navigation system",
-        "icon": "🧭",
-        "image_key": "mars_rover",
-        "cost_mc": 75,
-        "description": "Onboard hazard-detection and path-planning software for driving between command updates.",
-        "scientific_purpose": "Keeps exploration moving efficiently despite multi-minute one-way Earth-Mars communication delays.",
-    },
+    {"id": "hi_res_cam", "category": "Scientific Instruments", "name": "High-resolution camera", "icon": "📷", "image_key": "instruments", "cost_mc": 55, "description": "Captures detailed color and stereo images of rock strata, outcrops, and terrain.", "scientific_purpose": "Identifies sedimentary layers and geological features."},
+    {"id": "spectrometer", "category": "Scientific Instruments", "name": "Spectrometer", "icon": "🌈", "image_key": "instruments", "cost_mc": 75, "description": "Analyzes light wavelengths to identify chemical elements and minerals.", "scientific_purpose": "Determines rock composition and atmospheric gas signatures."},
+    {"id": "soil_analyzer", "category": "Scientific Instruments", "name": "Soil analysis instrument", "icon": "🧫", "image_key": "instruments", "cost_mc": 85, "description": "Inspects regolith and rock powder for chemistry and potential organics.", "scientific_purpose": "Evaluates past habitability and soil properties."},
+    {"id": "weather_sensors", "category": "Scientific Instruments", "name": "Weather monitoring sensors", "icon": "🌡️", "image_key": "dust_storm", "cost_mc": 45, "description": "Measures temperature, wind, pressure, and airborne dust opacity.", "scientific_purpose": "Tracks daily weather and dust storm behavior."},
+    {"id": "gpr", "category": "Scientific Instruments", "name": "Ground-penetrating radar", "icon": "📡", "image_key": "mars_surface", "cost_mc": 80, "description": "Sends radar pulses underground to map subsurface rock layers and ice.", "scientific_purpose": "Detects hidden stratigraphy and subsurface water ice."},
+    {"id": "solar_panels", "category": "Power Systems", "name": "Solar panels", "icon": "☀️", "image_key": "mars_spacecraft", "cost_mc": 50, "description": "Photovoltaic arrays that generate electricity from sunlight.", "scientific_purpose": "Provides renewable electrical power during daytime."},
+    {"id": "radioisotope_power", "category": "Power Systems", "name": "Radioisotope power system", "icon": "🔋", "image_key": "mars_rover", "cost_mc": 130, "description": "Generates continuous electrical power and heat from radioactive decay.", "scientific_purpose": "Operates through nights, polar winters, and dust storms."},
+    {"id": "high_gain_antenna", "category": "Communication Systems", "name": "High-gain antenna", "icon": "📶", "image_key": "mars_spacecraft", "cost_mc": 55, "description": "Directional dish antenna for transmitting science data to Earth.", "scientific_purpose": "Sends images and telemetry across interplanetary distances."},
+    {"id": "comm_relay", "category": "Communication Systems", "name": "Communication relay system", "icon": "🛰️", "image_key": "mars_hero", "cost_mc": 65, "description": "Uses orbital relay nodes to route commands and data reliably.", "scientific_purpose": "Improves data return volume and link reliability."},
+    {"id": "robotic_rover", "category": "Mobility and Exploration", "name": "Robotic rover", "icon": "🚜", "image_key": "mars_rover", "cost_mc": 140, "description": "Wheeled mobile platform designed to traverse rocks and regolith.", "scientific_purpose": "Enables mobile investigation across multiple targets."},
+    {"id": "robotic_arm", "category": "Mobility and Exploration", "name": "Robotic arm", "icon": "🦾", "image_key": "mars_rover", "cost_mc": 70, "description": "Articulated arm that positions close-up cameras and contact sensors.", "scientific_purpose": "Allows precise close-range inspection and sample handling."},
+    {"id": "drill_system", "category": "Mobility and Exploration", "name": "Drill and sample collection system", "icon": "⛏️", "image_key": "instruments", "cost_mc": 95, "description": "Drill mechanism for extracting rock cores or regolith samples.", "scientific_purpose": "Accesses fresher material beneath weathered surface dust."},
+    {"id": "landing_sensors", "category": "Landing and Navigation", "name": "Landing sensors", "icon": "🎯", "image_key": "mars_spacecraft", "cost_mc": 65, "description": "Radar altimeters and descent sensors measuring altitude and speed.", "scientific_purpose": "Supports controlled entry, descent, and touchdown."},
+    {"id": "nav_cameras", "category": "Landing and Navigation", "name": "Navigation cameras", "icon": "👁️", "image_key": "mars_surface", "cost_mc": 40, "description": "Wide-angle cameras mapping obstacles, boulders, and slopes.", "scientific_purpose": "Helps steer safely around surface hazards."},
+    {"id": "auto_nav", "category": "Landing and Navigation", "name": "Autonomous navigation system", "icon": "🧭", "image_key": "mars_rover", "cost_mc": 75, "description": "Onboard hazard-detection and path-planning software.", "scientific_purpose": "Keeps driving safely despite Earth-Mars signal delays."},
 ]
 
 FEATURED_FACTS = [
@@ -466,7 +356,7 @@ FEATURED_FACTS = [
 # 2. STYLING & SESSION STATE HELPERS
 # ---------------------------------------------------------------------------
 def apply_custom_css() -> None:
-    """Apply a dark space-themed visual style with Mars red and deep navy accents."""
+    """Apply dark space-themed styling."""
     st.markdown(
         """
         <style>
@@ -482,11 +372,11 @@ def apply_custom_css() -> None:
                 background: linear-gradient(135deg, rgba(26, 18, 29, 0.95) 0%, rgba(14, 23, 38, 0.95) 65%, rgba(140, 47, 35, 0.45) 100%);
                 border: 1px solid rgba(224, 90, 71, 0.4);
                 border-radius: 16px;
-                padding: 1.6rem 1.8rem;
+                padding: 1.5rem 1.7rem;
                 margin-bottom: 1rem;
             }
             .hero-title {
-                font-size: 2.1rem;
+                font-size: 2rem;
                 font-weight: 700;
                 color: #ffffff;
                 margin-bottom: 0.25rem;
@@ -495,7 +385,7 @@ def apply_custom_css() -> None:
                 font-size: 1.05rem;
                 color: #f28b77;
                 font-weight: 500;
-                margin-bottom: 0.75rem;
+                margin-bottom: 0.7rem;
             }
             .mission-card {
                 background-color: rgba(17, 24, 39, 0.88);
@@ -522,15 +412,6 @@ def apply_custom_css() -> None:
                 border: 1px solid rgba(224, 90, 71, 0.4);
                 margin-bottom: 0.4rem;
             }
-            .disclaimer-note {
-                font-size: 0.85rem;
-                color: #cbd5e1;
-                background-color: rgba(30, 41, 59, 0.65);
-                border-left: 3px solid #e05a47;
-                padding: 0.65rem 0.9rem;
-                border-radius: 6px;
-                margin-top: 0.5rem;
-            }
         </style>
         """,
         unsafe_allow_html=True,
@@ -538,18 +419,17 @@ def apply_custom_css() -> None:
 
 
 def get_default_budget_allocation() -> dict[str, int]:
-    """Return a clean default budget allocation dictionary."""
     return {category: 0 for category in BUDGET_CATEGORIES}
 
 
 def init_session_state() -> None:
-    """Initialize all required Streamlit session state keys safely."""
+    """Initialize all Streamlit session state variables."""
     if "active_section" not in st.session_state:
         st.session_state.active_section = "Home Dashboard"
-
+    if "language_mode" not in st.session_state:
+        st.session_state.language_mode = "Hinglish (Roman Urdu + English)"
     if "mission_created" not in st.session_state:
         st.session_state.mission_created = False
-
     if "mission_info" not in st.session_state:
         st.session_state.mission_info = {
             "name": "Ares Horizon I",
@@ -560,13 +440,8 @@ def init_session_state() -> None:
             "region": "Jezero Crater (Ancient Lakebed & Delta)",
             "notes": "Educational fictional exploration mission.",
         }
-
     if "selected_objectives" not in st.session_state:
-        st.session_state.selected_objectives = [
-            "Study Martian geology",
-            "Investigate water ice",
-        ]
-
+        st.session_state.selected_objectives = ["Study Martian geology", "Investigate water ice"]
     if "selected_equipment" not in st.session_state:
         st.session_state.selected_equipment = [
             "High-resolution camera",
@@ -575,36 +450,32 @@ def init_session_state() -> None:
             "Robotic rover",
             "Landing sensors",
         ]
-
     if "budget_allocation" not in st.session_state:
         st.session_state.budget_allocation = get_default_budget_allocation()
-
     if "ai_objective_explanations" not in st.session_state:
         st.session_state.ai_objective_explanations = ""
-
     if "ai_mission_analysis" not in st.session_state:
         st.session_state.ai_mission_analysis = ""
-
     if "simulation_data" not in st.session_state:
         st.session_state.simulation_data = None
-
     if "mission_report_text" not in st.session_state:
         st.session_state.mission_report_text = ""
-
+    if "space_explorer_ai_answer" not in st.session_state:
+        st.session_state.space_explorer_ai_answer = ""
+    if "space_explorer_last_query" not in st.session_state:
+        st.session_state.space_explorer_last_query = "Stars: Colors, Sizes & Types (Sitaray)"
     if "groq_model" not in st.session_state:
         env_model = os.getenv("GROQ_MODEL", "").strip()
         st.session_state.groq_model = env_model if env_model else DEFAULT_GROQ_MODEL
 
 
 def navigate_to(section_name: str) -> None:
-    """Update the active navigation section and rerun Streamlit."""
     if section_name in NAV_SECTIONS:
         st.session_state.active_section = section_name
         st.rerun()
 
 
 def reset_mission_state() -> None:
-    """Clear mission data, simulation output, and report back to clean defaults."""
     st.session_state.mission_created = False
     st.session_state.mission_info = {
         "name": "",
@@ -625,34 +496,165 @@ def reset_mission_state() -> None:
 
 
 def get_duration_label(mission_info: dict[str, Any]) -> str:
-    """Format mission duration cleanly for display and AI prompts."""
     opt = mission_info.get("duration_option", "90 days")
     if opt == "Custom duration":
-        days = mission_info.get("custom_days", 90)
-        return f"Custom duration ({days} days)"
+        return f"Custom duration ({mission_info.get('custom_days', 90)} days)"
     return str(opt)
 
 
 def calculate_objectives_cost(selected_titles: list[str]) -> int:
-    """Sum fictional costs (MC) for selected mission objectives."""
     cost_map = {item["title"]: int(item["cost_mc"]) for item in OBJECTIVES_CATALOG}
     return sum(cost_map.get(title, 0) for title in selected_titles)
 
 
 def calculate_equipment_cost(selected_names: list[str]) -> int:
-    """Sum fictional costs (MC) for selected equipment items."""
     cost_map = {item["name"]: int(item["cost_mc"]) for item in EQUIPMENT_CATALOG}
     return sum(cost_map.get(name, 0) for name in selected_names)
 
 
 def calculate_allocated_budget() -> int:
-    """Sum allocated budget across all budget categories."""
     return sum(int(val) for val in st.session_state.budget_allocation.values())
 
 
+def get_language_instruction() -> str:
+    """Return prompt instruction matching the user's selected language (English or Hinglish)."""
+    mode = st.session_state.get("language_mode", "English")
+    if "Hinglish" in mode:
+        return (
+            "Respond in clear, friendly Hinglish (natural mix of Roman Urdu and simple English "
+            "scientific terms, like 'Sitaron ka color temperature par depend karta hai'). "
+            "Keep headings clear and easy for a student to understand."
+        )
+    return "Respond in clear, beginner-friendly English."
+
+
 # ---------------------------------------------------------------------------
-# 3. IMAGE LOADING & PILLOW FALLBACK GENERATOR
+# 3. CUSTOM SPACE VISUAL GENERATOR (STARS, MOON, JUPITER, SUN, SKY)
 # ---------------------------------------------------------------------------
+def generate_celestial_visual(visual_type: str, custom_label: str = "") -> Image.Image:
+    """
+    Generate educational space illustrations using Pillow showing:
+    - Star colors & relative sizes (Blue Giant, White, Yellow Sun, Orange, Red Giant)
+    - Jupiter's banded colors & size vs Earth
+    - Moon's craters & grey surface vs Earth
+    - Sun's glowing layers & size vs Earth
+    - Night Sky with colored stars & Milky Way band
+    """
+    width, height = 960, 420
+    img = Image.new("RGB", (width, height), color=(8, 12, 24))
+    draw = ImageDraw.Draw(img)
+    font = ImageFont.load_default()
+
+    # Background starfield
+    bg_stars = [
+        (40, 35, (255, 255, 255)), (110, 80, (180, 215, 255)), (210, 40, (255, 230, 180)),
+        (320, 70, (255, 255, 255)), (470, 30, (255, 200, 170)), (610, 65, (190, 225, 255)),
+        (760, 42, (255, 255, 255)), (890, 85, (255, 220, 170)), (920, 35, (180, 215, 255)),
+        (75, 370, (255, 255, 255)), (840, 365, (255, 210, 175)), (510, 380, (185, 220, 255)),
+    ]
+    for sx, sy, scol in bg_stars:
+        draw.ellipse((sx - 2, sy - 2, sx + 2, sy + 2), fill=scol)
+
+    if visual_type == "stars_comparison":
+        draw.text((30, 20), "STAR COLORS & RELATIVE SIZES (TEMPERATURE GUIDE)", fill=(255, 255, 255), font=font)
+        draw.text((30, 38), "Blue = Sabse Garam (~30,000 C) | Yellow = Medium (Sun ~5,500 C) | Red = Cooler (~3,000 C)", fill=(180, 200, 225), font=font)
+
+        stars_data = [
+            ("Red Dwarf", "Red / Small", 110, 235, 22, (225, 75, 60)),
+            ("Sun (Yellow)", "Yellow / Medium", 260, 235, 38, (255, 215, 70)),
+            ("Sirius (White)", "Blue-White / Bright", 440, 235, 52, (215, 238, 255)),
+            ("Rigel (Blue Giant)", "Blue / Very Hot & Huge", 645, 235, 72, (95, 168, 255)),
+            ("Betelgeuse", "Red Supergiant (Giant!)", 845, 235, 92, (235, 95, 55)),
+        ]
+        for name, desc, cx, cy, r, col in stars_data:
+            # Outer glow
+            glow = tuple(min(255, int(c * 0.45)) for c in col)
+            draw.ellipse((cx - r - 8, cy - r - 8, cx + r + 8, cy + r + 8), fill=glow)
+            draw.ellipse((cx - r, cy - r, cx + r, cy + r), fill=col)
+            draw.text((cx - 42, 345), name, fill=(255, 255, 255), font=font)
+            draw.text((cx - 50, 363), desc, fill=(180, 198, 220), font=font)
+
+    elif visual_type == "jupiter":
+        draw.text((30, 20), "JUPITER — GAS GIANT COLORS, BANDS & SIZE VS EARTH", fill=(255, 255, 255), font=font)
+        cx, cy, r = 340, 220, 130
+        draw.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(216, 184, 142))
+        # Cloud bands
+        bands = [
+            (-90, -68, (184, 122, 78)),
+            (-52, -28, (235, 218, 192)),
+            (-15, 18, (176, 108, 66)),
+            (32, 58, (228, 205, 175)),
+            (70, 92, (168, 102, 64)),
+        ]
+        for y1, y2, bcol in bands:
+            half_w = int((r**2 - ((y1 + y2) / 2) ** 2) ** 0.5) - 4
+            if half_w > 10:
+                draw.rectangle((cx - half_w, cy + y1, cx + half_w, cy + y2), fill=bcol)
+        # Great Red Spot
+        draw.ellipse((cx + 22, cy + 28, cx + 74, cy + 56), fill=(205, 78, 52))
+        draw.text((cx + 85, cy + 36), "<- Great Red Spot (Giant Storm)", fill=(255, 185, 165), font=font)
+
+        # Earth comparison
+        ex, ey, er = 720, 235, 14
+        draw.ellipse((ex - er, ey - er, ex + er, ey + er), fill=(65, 145, 235))
+        draw.text((665, 265), "Earth (11x smaller width)", fill=(165, 210, 255), font=font)
+        draw.text((635, 150), "Colors: Cream, Orange & Rust", fill=(235, 210, 180), font=font)
+
+    elif visual_type == "moon":
+        draw.text((30, 20), "THE MOON (CHAND) — GREY CRATERED SURFACE & SIZE VS EARTH", fill=(255, 255, 255), font=font)
+        cx, cy, r = 310, 220, 105
+        draw.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(168, 174, 184))
+        craters = [
+            (cx - 35, cy - 30, 24, (130, 136, 146)),
+            (cx + 28, cy - 20, 30, (122, 128, 138)),
+            (cx - 15, cy + 35, 20, (135, 141, 151)),
+            (cx + 40, cy + 32, 15, (128, 134, 144)),
+            (cx - 55, cy + 10, 14, (140, 146, 156)),
+        ]
+        for x, y, cr, ccol in craters:
+            draw.ellipse((x - cr, y - cr, x + cr, y + cr), fill=ccol)
+        draw.text((225, 345), "Moon: Silvery-Grey Dust & Craters", fill=(220, 226, 235), font=font)
+
+        ex, ey, er = 680, 220, 48
+        draw.ellipse((ex - er, ey - er, ex + er, ey + er), fill=(58, 138, 228))
+        draw.ellipse((ex - 20, ey - 18, ex + 12, ey + 15), fill=(76, 175, 110))
+        draw.text((610, 285), "Earth (~4x wider than Moon)", fill=(175, 215, 255), font=font)
+
+    elif visual_type == "sun":
+        draw.text((30, 20), "THE SUN (SURAJ) — YELLOW-WHITE STAR & MASSIVE SCALE", fill=(255, 255, 255), font=font)
+        cx, cy, r = 310, 220, 135
+        draw.ellipse((cx - r - 18, cy - r - 18, cx + r + 18, cy + r + 18), fill=(140, 75, 20))
+        draw.ellipse((cx - r - 8, cy - r - 8, cx + r + 8, cy + r + 8), fill=(235, 145, 35))
+        draw.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(255, 220, 85))
+        draw.text((215, 372), "Sun: ~5,500 C Surface | ~15M C Core", fill=(255, 235, 165), font=font)
+
+        ex, ey = 710, 225
+        draw.ellipse((ex - 4, ey - 4, ex + 4, ey + 4), fill=(80, 165, 255))
+        draw.text((645, 245), "<- Earth (109x smaller width!)", fill=(175, 215, 255), font=font)
+
+    else:  # night_sky or custom space query
+        title_txt = custom_label.upper() if custom_label else "NIGHT SKY, COLORED STARS & MILKY WAY"
+        draw.text((30, 20), f"SPACE & SKY VIEW: {title_txt[:52]}", fill=(255, 255, 255), font=font)
+        # Milky Way diagonal glow
+        for step in range(0, 760, 14):
+            mx = 100 + step
+            my = 320 - int(step * 0.32)
+            draw.ellipse((mx - 45, my - 22, mx + 45, my + 22), fill=(36, 46, 78))
+        # Colored bright stars
+        bright_stars = [
+            (220, 150, 7, (115, 185, 255), "Blue Hot Star"),
+            (450, 210, 8, (255, 225, 110), "Yellow Star"),
+            (690, 140, 9, (240, 110, 75), "Red Giant Star"),
+            (560, 95, 6, (235, 245, 255), "White Star"),
+        ]
+        for bx, by, br, bcol, blabel in bright_stars:
+            draw.ellipse((bx - br, by - br, bx + br, by + br), fill=bcol)
+            draw.text((bx - 30, by + 14), blabel, fill=(220, 230, 245), font=font)
+        draw.text((30, 375), "Night Sky shows stars of different colors, sizes, and distances across our galaxy.", fill=(185, 205, 230), font=font)
+
+    return img
+
+
 def create_fallback_image(
     title: str,
     subtitle: str,
@@ -660,48 +662,26 @@ def create_fallback_image(
     width: int = 900,
     height: int = 420,
 ) -> Image.Image:
-    """Create a clean space-themed illustration using Pillow if external images fail."""
+    """Create a space-themed fallback image using Pillow."""
     img = Image.new("RGB", (width, height), color=(12, 18, 32))
     draw = ImageDraw.Draw(img)
-
-    # Subtle stars
-    star_coords = [
-        (60, 50), (140, 95), (260, 45), (390, 80), (530, 55),
-        (680, 90), (810, 48), (190, 140), (740, 145), (850, 120),
-    ]
-    for idx, (sx, sy) in enumerate(star_coords):
-        radius = 2 if idx % 2 == 0 else 1
-        draw.ellipse((sx - radius, sy - radius, sx + radius, sy + radius), fill=(226, 232, 240))
-
-    # Mars horizon arc
+    star_coords = [(60, 50), (140, 95), (260, 45), (390, 80), (530, 55), (680, 90), (810, 48)]
+    for sx, sy in star_coords:
+        draw.ellipse((sx - 2, sy - 2, sx + 2, sy + 2), fill=(226, 232, 240))
     accent_rgb = tuple(int(accent_hex.lstrip("#")[i : i + 2], 16) for i in (0, 2, 4))
     draw.ellipse((-180, height - 170, width + 180, height + 260), fill=accent_rgb)
     draw.ellipse((-180, height - 150, width + 180, height + 280), fill=(110, 38, 28))
-
-    # Text labels
     font_large = ImageFont.load_default()
     draw.text((40, 155), title.upper(), fill=(255, 255, 255), font=font_large)
     draw.text((40, 180), subtitle, fill=(226, 232, 240), font=font_large)
-    draw.text(
-        (40, 210),
-        "Mars Mission Simulator AI — Educational Visual",
-        fill=(148, 163, 184),
-        font=font_large,
-    )
     return img
 
 
 @st.cache_data(show_spinner=False, ttl=3600)
 def fetch_image_bytes(image_key: str) -> bytes:
-    """Fetch image bytes from a configured source with Pillow fallback."""
     meta = IMAGE_SOURCES.get(
         image_key,
-        {
-            "url": "",
-            "title": "MARS EXPLORATION",
-            "subtitle": "Educational Visual",
-            "accent": "#E05A47",
-        },
+        {"url": "", "title": "MARS EXPLORATION", "subtitle": "Educational Visual", "accent": "#E05A47"},
     )
     url = meta.get("url", "")
     if url:
@@ -715,7 +695,6 @@ def fetch_image_bytes(image_key: str) -> bytes:
             return buf.getvalue()
         except Exception:
             pass
-
     fallback = create_fallback_image(
         title=meta.get("title", "MARS EXPLORATION"),
         subtitle=meta.get("subtitle", "Educational Visual"),
@@ -727,7 +706,6 @@ def fetch_image_bytes(image_key: str) -> bytes:
 
 
 def render_section_image(image_key: str, caption: str) -> None:
-    """Display an image safely without ever crashing the app."""
     try:
         img_bytes = fetch_image_bytes(image_key)
         st.image(img_bytes, caption=caption, use_container_width=True)
@@ -737,36 +715,29 @@ def render_section_image(image_key: str, caption: str) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 4. GROQ API INTEGRATION & ERROR HANDLING
+# 4. GROQ API INTEGRATION (SUPPORTS ENGLISH & HINGLISH)
 # ---------------------------------------------------------------------------
 def get_groq_api_key() -> str:
-    """Read GROQ_API_KEY from Streamlit Secrets first, then environment/.env."""
     try:
         if "GROQ_API_KEY" in st.secrets and str(st.secrets["GROQ_API_KEY"]).strip():
             return str(st.secrets["GROQ_API_KEY"]).strip()
     except Exception:
-        # st.secrets can raise if no secrets.toml exists locally
         pass
-
-    env_key = os.getenv("GROQ_API_KEY", "").strip()
-    return env_key
+    return os.getenv("GROQ_API_KEY", "").strip()
 
 
 def call_groq_chat(system_prompt: str, user_prompt: str, temperature: float = 0.5) -> tuple[bool, str]:
-    """
-    Call the Groq Chat Completions API safely and return (success, message_or_text).
-    Never exposes API keys and handles missing keys, rate limits, network errors,
-    and empty/invalid responses cleanly.
-    """
     api_key = get_groq_api_key()
     if not api_key:
         return (
             False,
             "GROQ_API_KEY is not configured. Add GROQ_API_KEY to your local .env file "
-            "or to Streamlit Community Cloud Secrets to use AI analysis and simulation.",
+            "or to Streamlit Community Cloud Secrets.",
         )
 
     model_name = st.session_state.get("groq_model", DEFAULT_GROQ_MODEL).strip() or DEFAULT_GROQ_MODEL
+    lang_rule = get_language_instruction()
+    full_system_prompt = f"{system_prompt}\n\nLanguage Instruction: {lang_rule}"
 
     try:
         client = Groq(api_key=api_key, timeout=30.0)
@@ -774,41 +745,43 @@ def call_groq_chat(system_prompt: str, user_prompt: str, temperature: float = 0.
             model=model_name,
             temperature=temperature,
             messages=[
-                {"role": "system", "content": system_prompt},
+                {"role": "system", "content": full_system_prompt},
                 {"role": "user", "content": user_prompt},
             ],
         )
-
         if not completion or not getattr(completion, "choices", None):
-            return False, "The AI service returned an empty or unexpected response structure."
-
+            return False, "The AI service returned an empty response structure."
         content = completion.choices[0].message.content
         if not content or not str(content).strip():
             return False, "The AI returned an empty response. Please try again."
-
         return True, str(content).strip()
-
     except RateLimitError:
-        return (
-            False,
-            "Groq API rate limit reached. Please wait a moment and try your request again.",
-        )
+        return False, "Groq API rate limit reached. Please wait a moment and try again."
     except APIConnectionError:
-        return (
-            False,
-            "Network connection error while reaching the Groq API. Check your internet connection and retry.",
-        )
+        return False, "Network connection error while reaching the Groq API."
     except APIError as exc:
-        return False, f"Groq API error ({getattr(exc, 'status_code', 'service')}): please try again shortly."
+        return False, f"Groq API error ({getattr(exc, 'status_code', 'service')}): please retry shortly."
     except Exception:
-        return (
-            False,
-            "An unexpected error occurred while contacting the AI service. Please try again.",
-        )
+        return False, "An unexpected error occurred while contacting the AI service."
+
+
+def ask_space_explorer_ai(topic_or_question: str) -> tuple[bool, str]:
+    """Answer questions about Moon, Jupiter, Sun, stars, sky, or any space topic in English or Hinglish."""
+    system_prompt = (
+        "You are a friendly astronomy and space science educator for beginners. "
+        "The user may write in English or Hinglish (Roman Urdu + English, e.g., 'stars kitne bary hoty hain aur kis color k hoty hain'). "
+        "Understand their question accurately and explain:\n"
+        "1. What it is (Simple overview)\n"
+        "2. Color & Visual Appearance (Kis color ka dikhta hai aur kyun)\n"
+        "3. Size & Scale Comparison (Kitna bada hai Earth ya Sun ke muqable mein)\n"
+        "4. Key Scientific Facts & Interesting Trivia\n"
+        "Use accurate astronomy facts and never invent fake numbers."
+    )
+    user_prompt = f"Explain this space/sky topic clearly for a beginner: {topic_or_question}"
+    return call_groq_chat(system_prompt=system_prompt, user_prompt=user_prompt, temperature=0.45)
 
 
 def build_mission_context_payload() -> str:
-    """Serialize current mission configuration, objectives, equipment, and budget."""
     info = st.session_state.mission_info
     duration_str = get_duration_label(info)
     total_budget = int(info.get("budget_mc", 0))
@@ -816,11 +789,7 @@ def build_mission_context_payload() -> str:
     remaining = total_budget - allocated
     obj_cost = calculate_objectives_cost(st.session_state.selected_objectives)
     eq_cost = calculate_equipment_cost(st.session_state.selected_equipment)
-
-    alloc_lines = [
-        f"  - {cat}: {amt} MC"
-        for cat, amt in st.session_state.budget_allocation.items()
-    ]
+    alloc_lines = [f"  - {cat}: {amt} MC" for cat, amt in st.session_state.budget_allocation.items()]
 
     return (
         f"Mission Name: {info.get('name', 'Unnamed Mission')}\n"
@@ -840,49 +809,32 @@ def build_mission_context_payload() -> str:
 
 
 def run_ai_mission_analysis() -> tuple[bool, str]:
-    """Generate an 8-part educational mission analysis via Groq."""
     system_prompt = (
-        "You are an educational Mars mission planning assistant and space science educator. "
-        "Help students and beginners evaluate fictional Mars missions clearly and accurately. "
-        "Always distinguish fictional mission assumptions and Mission Credit (MC) estimates from "
-        "established Mars science and real spaceflight engineering. Never claim that a fictional "
-        "simulation is an actual NASA mission prediction or real-world operational guidance."
+        "You are an educational Mars mission planning assistant. "
+        "Distinguish fictional Mission Credit (MC) assumptions from established Mars science. "
+        "Never claim a fictional simulation is an official NASA mission prediction."
     )
     context = build_mission_context_payload()
     user_prompt = (
-        "Analyze the following fictional Mars mission configuration and write a clear, structured "
-        "educational review with these exact 8 numbered sections:\n"
-        "1. Mission overview\n"
-        "2. Mission feasibility discussion\n"
-        "3. Scientific strengths\n"
-        "4. Potential challenges\n"
-        "5. Equipment suitability\n"
-        "6. Budget assessment\n"
-        "7. Environmental considerations\n"
-        "8. Suggestions for improving the mission\n\n"
+        "Analyze this fictional Mars mission with these 8 numbered sections:\n"
+        "1. Mission overview\n2. Mission feasibility discussion\n3. Scientific strengths\n"
+        "4. Potential challenges\n5. Equipment suitability\n6. Budget assessment\n"
+        "7. Environmental considerations\n8. Suggestions for improving the mission\n\n"
         f"{context}"
     )
     return call_groq_chat(system_prompt=system_prompt, user_prompt=user_prompt, temperature=0.45)
 
 
 def run_ai_objective_explanations(objectives: list[str]) -> tuple[bool, str]:
-    """Explain why each selected objective is scientifically interesting."""
-    system_prompt = (
-        "You are a friendly planetary science educator explaining Mars science objectives to "
-        "beginners and students. Keep explanations clear, accurate, and grounded in established "
-        "planetary science."
-    )
+    system_prompt = "You are a friendly planetary science educator explaining Mars science objectives to beginners."
     user_prompt = (
-        "For each of the following selected Mars exploration objectives, explain in 2-3 clear "
-        "sentences why it is scientifically interesting:\n"
+        "Explain in 2-3 clear sentences why each selected Mars objective is scientifically interesting:\n"
         + "\n".join(f"- {obj}" for obj in objectives)
     )
     return call_groq_chat(system_prompt=system_prompt, user_prompt=user_prompt, temperature=0.4)
 
 
 def parse_simulation_output(raw_text: str) -> dict[str, Any]:
-    """Structure AI simulation output into readable stages, scenario events, and summary."""
-    # Parse optional structured markers if present, while keeping full narrative intact
     stages = [
         ("Mission Preparation", "Pre-launch checks, payload calibration, and flight readiness.", "Completed"),
         ("Launch & Transit", "Departure trajectory, deep-space navigation, and ~6–9 month cruise.", "Completed"),
@@ -891,40 +843,13 @@ def parse_simulation_output(raw_text: str) -> dict[str, Any]:
         ("Environmental Challenges", "Handling dust, temperature swings, comm delays, or terrain.", "Monitored"),
         ("Final Mission Outcome", "Overall scientific return and mission summary.", "Evaluated"),
     ]
-
     default_events = [
-        {
-            "title": "Dust storm affects solar power",
-            "category": "Environmental Event",
-            "status": "Caution",
-            "detail": "Atmospheric dust reduces sunlight reaching solar arrays, requiring power conservation and prioritizing essential science.",
-        },
-        {
-            "title": "Communication delay affects operations",
-            "category": "Operations Event",
-            "status": "Info",
-            "detail": "One-way radio signals between Earth and Mars take several minutes depending on orbital geometry, favoring onboard autonomy.",
-        },
-        {
-            "title": "Scientific equipment collects interesting data",
-            "category": "Science Discovery",
-            "status": "Success",
-            "detail": "Selected instruments capture high-value observations matching the mission's scientific objectives.",
-        },
-        {
-            "title": "A rover encounters difficult terrain",
-            "category": "Mobility / Landing Event",
-            "status": "Warning",
-            "detail": "Rocky slopes, sand ripples, or crater rims require route re-planning or cautious maneuvering.",
-        },
-        {
-            "title": "A planned objective requires an alternative approach",
-            "category": "Decision Event",
-            "status": "Adaptable",
-            "detail": "Changing conditions prompt mission planners to adjust sampling order or observation targets while preserving core science.",
-        },
+        {"title": "Dust storm affects solar power", "category": "Environmental Event", "status": "Caution", "detail": "Atmospheric dust reduces sunlight reaching solar arrays, requiring power conservation."},
+        {"title": "Communication delay affects operations", "category": "Operations Event", "status": "Info", "detail": "One-way radio signals between Earth and Mars take several minutes, favoring onboard autonomy."},
+        {"title": "Scientific equipment collects interesting data", "category": "Science Discovery", "status": "Success", "detail": "Selected instruments capture high-value observations matching mission goals."},
+        {"title": "A rover encounters difficult terrain", "category": "Mobility / Landing Event", "status": "Warning", "detail": "Rocky slopes or sand ripples require route re-planning or cautious maneuvering."},
+        {"title": "A planned objective requires an alternative approach", "category": "Decision Event", "status": "Adaptable", "detail": "Changing conditions prompt mission planners to adjust sampling order while preserving science."},
     ]
-
     return {
         "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
         "narrative": raw_text,
@@ -935,34 +860,16 @@ def parse_simulation_output(raw_text: str) -> dict[str, Any]:
 
 
 def run_interactive_mission_simulation() -> tuple[bool, dict[str, Any] | str]:
-    """Generate a fictional educational Mars mission simulation via Groq."""
     system_prompt = (
-        "You are an educational Mars mission simulator engine. Generate a fictional, "
-        "educational simulation scenario for students and beginners. Clearly frame everything as a "
-        "fictional educational simulation—never as real-time Mars events, real operational commands, "
-        "or official NASA predictions."
+        "You are an educational Mars mission simulator engine. Generate a fictional educational "
+        "simulation scenario—never real-time Mars events or official NASA predictions."
     )
     context = build_mission_context_payload()
     user_prompt = (
-        "Create a detailed fictional educational Mars mission simulation based on this mission:\n\n"
-        f"{context}\n\n"
-        "Include clear sections for:\n"
-        "- Mission preparation\n"
-        "- Launch and transit overview\n"
-        "- Arrival at Mars\n"
-        "- Landing scenario (if applicable to the mission type)\n"
-        "- Exploration activities\n"
-        "- Scientific observations\n"
-        "- Environmental challenges\n"
-        "- Mission progress\n"
-        "- Final mission outcome\n\n"
-        "Also weave in and explain educational scenario events covering:\n"
-        "1) Dust storm affects solar power\n"
-        "2) Communication delay affects operations\n"
-        "3) Scientific equipment collects interesting data\n"
-        "4) A rover encounters difficult terrain\n"
-        "5) A planned objective requires an alternative approach\n"
-        "Include how mission decisions affect educational outcomes."
+        "Create a fictional educational Mars mission simulation covering preparation, launch/transit, "
+        "arrival, landing (if applicable), exploration, scientific observations, environmental challenges "
+        "(dust storm, communication delay, interesting data, difficult terrain, alternative objective approach), "
+        "progress, and final outcome:\n\n" + context
     )
     ok, result = call_groq_chat(system_prompt=system_prompt, user_prompt=user_prompt, temperature=0.6)
     if not ok:
@@ -971,7 +878,6 @@ def run_interactive_mission_simulation() -> tuple[bool, dict[str, Any] | str]:
 
 
 def build_mission_report_text() -> str:
-    """Build a structured 11-section mission report suitable for display and .txt download."""
     info = st.session_state.mission_info
     duration_str = get_duration_label(info)
     total_budget = int(info.get("budget_mc", 0))
@@ -980,223 +886,90 @@ def build_mission_report_text() -> str:
     obj_cost = calculate_objectives_cost(st.session_state.selected_objectives)
     eq_cost = calculate_equipment_cost(st.session_state.selected_equipment)
 
-    objectives_list = (
-        "\n".join(f"  - {obj}" for obj in st.session_state.selected_objectives)
-        if st.session_state.selected_objectives
-        else "  - None selected"
-    )
-    equipment_list = (
-        "\n".join(f"  - {eq}" for eq in st.session_state.selected_equipment)
-        if st.session_state.selected_equipment
-        else "  - None selected"
-    )
-    budget_breakdown = "\n".join(
-        f"  - {cat}: {amt} MC" for cat, amt in st.session_state.budget_allocation.items()
-    )
-
-    env_summary = (
-        "  - Mars has a thin (~95% CO2) atmosphere, low surface pressure (~6.1-6.4 mbar), "
-        "mean gravity ~3.72 m/s², wide temperature swings around ~-55 to -63 °C average, "
-        "seasonal dust storms, water ice in polar/subsurface zones, varied geology, ~24h 39m sols, "
-        "and elevated space radiation compared to Earth."
-    )
-
-    ai_analysis_text = (
-        st.session_state.ai_mission_analysis.strip()
-        if st.session_state.ai_mission_analysis.strip()
-        else "AI Mission Advisor analysis has not been generated yet. Visit 'AI Mission Advisor' to generate it."
-    )
-
+    objectives_list = "\n".join(f"  - {o}" for o in st.session_state.selected_objectives) or "  - None selected"
+    equipment_list = "\n".join(f"  - {e}" for e in st.session_state.selected_equipment) or "  - None selected"
+    budget_breakdown = "\n".join(f"  - {c}: {a} MC" for c, a in st.session_state.budget_allocation.items())
+    ai_analysis_text = st.session_state.ai_mission_analysis.strip() or "Not generated yet."
     sim_data = st.session_state.simulation_data
-    if sim_data:
-        events_formatted = "\n".join(
-            f"  - [{ev['status']}] {ev['title']}: {ev['detail']}"
-            for ev in sim_data.get("events", [])
-        )
-        sim_narrative = sim_data.get("narrative", "")
-        sim_events_section = f"Scenario Events:\n{events_formatted}\n\nSimulation Narrative:\n{sim_narrative}"
-    else:
-        sim_events_section = "Mission simulation has not been launched yet. Visit 'Mission Simulator' to run it."
+    sim_section = sim_data.get("narrative", "") if sim_data else "Simulation not launched yet."
 
-    final_outcome = (
-        "Educational fictional mission summary compiled for learning Mars planning, budgeting, "
-        "science trade-offs, and environmental constraints (not a real-world mission outcome)."
-    )
-
-    recommendations = (
-        "  - Verify budget allocations stay within available Mission Credits (MC).\n"
-        "  - Match power and communication systems to mission duration, region, and dust storm risks.\n"
-        "  - Pair scientific objectives with compatible instruments and mobility/landing capabilities."
-    )
-
-    report = (
+    return (
         "====================================================================\n"
-        "MARS MISSION SIMULATOR AI — EDUCATIONAL MISSION REPORT\n"
-        "\"Your Mission. Your Decisions. Your Journey to Mars.\"\n"
+        "MARS MISSION SIMULATOR & SPACE EXPLORER AI — MISSION REPORT\n"
         "====================================================================\n"
-        "Note: Fictional educational mission data and Mission Credit (MC) figures.\n"
-        "Not affiliated with NASA and not a real-time or real-world mission plan.\n\n"
-        f"1. MISSION NAME\n   {info.get('name', 'Unnamed Mission')}\n\n"
-        f"2. MISSION TYPE\n   {info.get('mission_type', 'Rover Exploration')}\n\n"
-        f"3. MISSION OBJECTIVES\n{objectives_list}\n"
-        f"   Estimated Fictional Objectives Cost: {obj_cost} MC\n\n"
-        f"4. SELECTED EQUIPMENT\n{equipment_list}\n"
-        f"   Estimated Fictional Equipment Cost: {eq_cost} MC\n\n"
-        f"5. MISSION DURATION\n   {duration_str}\n"
-        f"   Target Region: {info.get('region', 'Jezero Crater')}\n\n"
-        f"6. FICTIONAL BUDGET SUMMARY\n"
-        f"   Total Available Budget: {total_budget} MC\n"
-        f"   Total Allocated Budget: {allocated} MC\n"
-        f"   Remaining Unallocated Budget: {remaining} MC\n"
-        f"   Category Breakdown:\n{budget_breakdown}\n\n"
-        f"7. MARS ENVIRONMENTAL CONSIDERATIONS\n{env_summary}\n\n"
-        f"8. AI MISSION ANALYSIS\n{ai_analysis_text}\n\n"
-        f"9. SIMULATION EVENTS\n{sim_events_section}\n\n"
-        f"10. FINAL EDUCATIONAL OUTCOME\n    {final_outcome}\n\n"
-        f"11. RECOMMENDATIONS\n{recommendations}\n"
+        f"1. MISSION NAME: {info.get('name', 'Unnamed Mission')}\n"
+        f"2. MISSION TYPE: {info.get('mission_type', 'Rover Exploration')}\n"
+        f"3. MISSION OBJECTIVES (Est. {obj_cost} MC):\n{objectives_list}\n\n"
+        f"4. SELECTED EQUIPMENT (Est. {eq_cost} MC):\n{equipment_list}\n\n"
+        f"5. DURATION & REGION: {duration_str} | {info.get('region', 'Jezero Crater')}\n\n"
+        f"6. FICTIONAL BUDGET SUMMARY:\n"
+        f"   Available: {total_budget} MC | Allocated: {allocated} MC | Remaining: {remaining} MC\n"
+        f"{budget_breakdown}\n\n"
+        f"7. MARS ENVIRONMENT: Thin ~95% CO2 atmosphere, ~6.1-6.4 mbar pressure, ~3.72 m/s² gravity, ~24h 39m sol.\n\n"
+        f"8. AI MISSION ANALYSIS:\n{ai_analysis_text}\n\n"
+        f"9. SIMULATION EVENTS & NARRATIVE:\n{sim_section}\n\n"
+        "10. FINAL EDUCATIONAL OUTCOME: Fictional educational mission plan compiled for learning.\n"
+        "11. RECOMMENDATIONS: Keep allocations within budget and match power/comms to Martian conditions.\n"
         "====================================================================\n"
     )
-    return report
 
 
 # ---------------------------------------------------------------------------
 # 5. VISUALIZATIONS (PLOTLY)
 # ---------------------------------------------------------------------------
 def render_budget_visualizations(total_budget: int, allocation: dict[str, int]) -> None:
-    """Render Plotly pie chart, category bar chart, and utilization indicator."""
-    df_budget = pd.DataFrame(
-        {
-            "Category": list(allocation.keys()),
-            "Allocated_MC": [int(v) for v in allocation.values()],
-        }
-    )
+    df_budget = pd.DataFrame({"Category": list(allocation.keys()), "Allocated_MC": [int(v) for v in allocation.values()]})
     allocated_total = int(df_budget["Allocated_MC"].sum())
     utilization_pct = (allocated_total / total_budget * 100.0) if total_budget > 0 else 0.0
 
     col_left, col_right = st.columns(2)
-
     with col_left:
         non_zero = df_budget[df_budget["Allocated_MC"] > 0]
         if non_zero.empty:
-            st.info("Allocate Mission Credits to categories to view the budget distribution pie chart.")
+            st.info("Allocate Mission Credits to categories to view the pie chart.")
         else:
-            fig_pie = px.pie(
-                non_zero,
-                names="Category",
-                values="Allocated_MC",
-                title="Budget Distribution (Mission Credits)",
-                hole=0.35,
-            )
-            fig_pie.update_layout(
-                paper_bgcolor="rgba(0,0,0,0)",
-                plot_bgcolor="rgba(0,0,0,0)",
-                font_color="#eef2f7",
-            )
+            fig_pie = px.pie(non_zero, names="Category", values="Allocated_MC", title="Budget Distribution (MC)", hole=0.35)
+            fig_pie.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#eef2f7")
             st.plotly_chart(fig_pie, use_container_width=True)
 
     with col_right:
-        fig_bar = px.bar(
-            df_budget,
-            x="Allocated_MC",
-            y="Category",
-            orientation="h",
-            title="Budget Allocation by Category (MC)",
-            labels={"Allocated_MC": "Allocated (MC)", "Category": ""},
-        )
-        fig_bar.update_layout(
-            paper_bgcolor="rgba(0,0,0,0)",
-            plot_bgcolor="rgba(0,0,0,0)",
-            font_color="#eef2f7",
-            yaxis={"categoryorder": "total ascending"},
-        )
+        fig_bar = px.bar(df_budget, x="Allocated_MC", y="Category", orientation="h", title="Budget by Category (MC)")
+        fig_bar.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#eef2f7", yaxis={"categoryorder": "total ascending"})
         st.plotly_chart(fig_bar, use_container_width=True)
 
-    # Budget utilization indicator
     fig_gauge = go.Figure(
         go.Indicator(
-            mode="gauge+number+delta",
+            mode="gauge+number",
             value=round(utilization_pct, 1),
             number={"suffix": "%"},
-            delta={"reference": 100, "suffix": "% vs. cap"},
-            title={"text": "Budget Utilization Indicator"},
-            gauge={
-                "axis": {"range": [0, max(120, round(utilization_pct + 10, 0))]},
-                "bar": {"color": "#E05A47" if utilization_pct > 100 else "#4EA8DE"},
-                "steps": [
-                    {"range": [0, 75], "color": "rgba(78, 168, 222, 0.2)"},
-                    {"range": [75, 100], "color": "rgba(34, 197, 94, 0.2)"},
-                    {"range": [100, 150], "color": "rgba(239, 68, 68, 0.25)"},
-                ],
-            },
+            title={"text": "Budget Utilization (%)"},
+            gauge={"axis": {"range": [0, max(120, round(utilization_pct + 10, 0))]}, "bar": {"color": "#E05A47" if utilization_pct > 100 else "#4EA8DE"}},
         )
     )
-    fig_gauge.update_layout(
-        height=260,
-        paper_bgcolor="rgba(0,0,0,0)",
-        font_color="#eef2f7",
-    )
+    fig_gauge.update_layout(height=250, paper_bgcolor="rgba(0,0,0,0)", font_color="#eef2f7")
     st.plotly_chart(fig_gauge, use_container_width=True)
 
 
 def render_dashboard_charts() -> None:
-    """Render objective distribution and equipment selection charts for the dashboard."""
     col1, col2 = st.columns(2)
-
     with col1:
-        obj_rows = []
-        for item in OBJECTIVES_CATALOG:
-            obj_rows.append(
-                {
-                    "Objective": item["title"],
-                    "Cost_MC": item["cost_mc"],
-                    "Status": "Selected" if item["title"] in st.session_state.selected_objectives else "Available",
-                }
-            )
-        df_obj = pd.DataFrame(obj_rows)
-        fig_obj = px.bar(
-            df_obj,
-            x="Cost_MC",
-            y="Objective",
-            color="Status",
-            orientation="h",
-            title="Objective Fictional Cost & Selection Status",
-            labels={"Cost_MC": "Fictional Cost (MC)", "Objective": ""},
-        )
-        fig_obj.update_layout(
-            height=320,
-            paper_bgcolor="rgba(0,0,0,0)",
-            plot_bgcolor="rgba(0,0,0,0)",
-            font_color="#eef2f7",
-            yaxis={"categoryorder": "total ascending"},
-        )
+        df_obj = pd.DataFrame([
+            {"Objective": item["title"], "Cost_MC": item["cost_mc"], "Status": "Selected" if item["title"] in st.session_state.selected_objectives else "Available"}
+            for item in OBJECTIVES_CATALOG
+        ])
+        fig_obj = px.bar(df_obj, x="Cost_MC", y="Objective", color="Status", orientation="h", title="Objective Cost & Status")
+        fig_obj.update_layout(height=300, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#eef2f7", yaxis={"categoryorder": "total ascending"})
         st.plotly_chart(fig_obj, use_container_width=True)
 
     with col2:
         cat_counts: dict[str, int] = {}
         for eq in EQUIPMENT_CATALOG:
-            cat = eq["category"]
-            cat_counts.setdefault(cat, 0)
+            cat_counts.setdefault(eq["category"], 0)
             if eq["name"] in st.session_state.selected_equipment:
-                cat_counts[cat] += 1
-
-        df_eq = pd.DataFrame(
-            {
-                "Equipment Category": list(cat_counts.keys()),
-                "Selected Count": list(cat_counts.values()),
-            }
-        )
-        fig_eq = px.bar(
-            df_eq,
-            x="Equipment Category",
-            y="Selected Count",
-            title="Selected Equipment by Category",
-        )
-        fig_eq.update_layout(
-            height=320,
-            paper_bgcolor="rgba(0,0,0,0)",
-            plot_bgcolor="rgba(0,0,0,0)",
-            font_color="#eef2f7",
-        )
+                cat_counts[eq["category"]] += 1
+        df_eq = pd.DataFrame({"Category": list(cat_counts.keys()), "Selected": list(cat_counts.values())})
+        fig_eq = px.bar(df_eq, x="Category", y="Selected", title="Selected Equipment by Category")
+        fig_eq.update_layout(height=300, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font_color="#eef2f7")
         st.plotly_chart(fig_eq, use_container_width=True)
 
 
@@ -1204,7 +977,6 @@ def render_dashboard_charts() -> None:
 # 6. PAGE SECTIONS
 # ---------------------------------------------------------------------------
 def render_home_dashboard() -> None:
-    """Render the Home Page – Mission Control Dashboard."""
     info = st.session_state.mission_info
     total_budget = int(info.get("budget_mc", 0))
     allocated_budget = calculate_allocated_budget()
@@ -1214,13 +986,12 @@ def render_home_dashboard() -> None:
     st.markdown(
         f"""
         <div class="hero-banner">
-            <div class="badge-pill">MISSION CONTROL DASHBOARD • EDUCATIONAL SIMULATOR</div>
+            <div class="badge-pill">MISSION CONTROL & SPACE EXPLORER • ENGLISH + HINGLISH</div>
             <div class="hero-title">{APP_TITLE}</div>
             <div class="hero-tagline">"{APP_TAGLINE}"</div>
             <p style="color:#dbe4f0; margin-bottom:0;">
-                Plan fictional Mars missions, select science objectives and spacecraft/rover hardware,
-                manage a Mission Credit (MC) budget, explore Martian environmental science, and run
-                AI-assisted simulations. All costs and simulation scenarios are fictional for learning.
+                Plan fictional Mars missions, explore Moon, Jupiter, Sun, Stars & Night Sky with visual
+                color/size diagrams, and ask questions in English or Hinglish (Roman Urdu)!
             </p>
         </div>
         """,
@@ -1230,25 +1001,20 @@ def render_home_dashboard() -> None:
     col_hero_img, col_hero_side = st.columns([1.4, 1])
     with col_hero_img:
         render_section_image("mars_hero", "Mars planetary context & exploration planning view")
-
     with col_hero_side:
         st.markdown('<div class="mission-card-accent">', unsafe_allow_html=True)
-        st.subheader("Quick Mission Launch")
-        st.write(f"**Current Mission:** {info.get('name') or 'Not named yet'}")
-        st.write(f"**Type:** {info.get('mission_type', 'Rover Exploration')}")
-        st.write(f"**Region:** {info.get('region', 'Jezero Crater')}")
-        if st.button("Start New Mission", type="primary", use_container_width=True):
+        st.subheader("Quick Launch")
+        st.write(f"**Mission:** {info.get('name') or 'Not named yet'}")
+        st.write(f"**Language:** {st.session_state.language_mode}")
+        if st.button("Start New Mars Mission", type="primary", use_container_width=True):
             reset_mission_state()
             st.session_state.active_section = "Create Mission"
             st.rerun()
-        st.markdown(
-            '<div class="disclaimer-note">Independent educational simulator. Not affiliated with NASA.</div>',
-            unsafe_allow_html=True,
-        )
+        if st.button("🔭 Explore Moon, Jupiter, Sun & Stars", use_container_width=True):
+            navigate_to("Solar System, Stars & Sky")
         st.markdown("</div>", unsafe_allow_html=True)
 
     st.divider()
-    st.subheader("Mission Status KPIs")
     k1, k2, k3, k4, k5 = st.columns(5)
     k1.metric("Available Budget", f"{total_budget} MC")
     k2.metric("Mission Status", status_label)
@@ -1267,126 +1033,140 @@ def render_home_dashboard() -> None:
             st.write(fact["detail"])
             st.markdown("</div>", unsafe_allow_html=True)
 
-    st.subheader("Featured Exploration Objectives")
-    feat_cols = st.columns(3)
-    for idx, obj in enumerate(OBJECTIVES_CATALOG[:3]):
-        with feat_cols[idx]:
-            st.markdown('<div class="mission-card">', unsafe_allow_html=True)
-            st.markdown(f"**{obj['icon']} {obj['title']}**")
-            st.write(obj["summary"])
-            st.caption(f"Fictional Estimate: {obj['cost_mc']} MC")
-            st.markdown("</div>", unsafe_allow_html=True)
-
     st.subheader("Quick Navigation")
     q1, q2, q3, q4 = st.columns(4)
-    if q1.button("🛠️ Create Mission", use_container_width=True):
+    if q1.button("🔭 Solar System & Stars", use_container_width=True):
+        navigate_to("Solar System, Stars & Sky")
+    if q2.button("🛠️ Create Mission", use_container_width=True):
         navigate_to("Create Mission")
-    if q2.button("🎯 Mission Objectives", use_container_width=True):
-        navigate_to("Mission Objectives")
     if q3.button("💰 Budget Manager", use_container_width=True):
         navigate_to("Budget Manager")
     if q4.button("🚀 Mission Simulator", use_container_width=True):
         navigate_to("Mission Simulator")
 
     st.divider()
-    st.subheader("Mission Selection & Cost Overview")
     render_dashboard_charts()
 
 
+def render_solar_system_and_sky() -> None:
+    """New Interactive Section: Explore Moon, Jupiter, Sun, Stars & Sky with visual diagrams and Hinglish support."""
+    st.header("🔭 Solar System, Stars & Sky Explorer")
+    st.write(
+        "Yahan aap **Moon, Jupiter, Sun, Stars (sitaron ke colors aur sizes), aur Night Sky** dekh sakti hain, "
+        "visual diagram mein unka rang aur size compare kar sakti hain, aur **English ya Hinglish** mein kuch bhi pooch sakti hain!"
+    )
+
+    tab_browse, tab_search = st.tabs(["🪐 Explore Celestial Objects & Visuals", "🔍 Search Any Star, Planet or Sky Topic"])
+
+    with tab_browse:
+        selected_obj_name = st.selectbox(
+            "Select a Space Object or Sky Topic:",
+            options=list(SPACE_OBJECTS_CATALOG.keys()),
+        )
+        obj_info = SPACE_OBJECTS_CATALOG[selected_obj_name]
+
+        # Generate custom visual diagram showing color & size
+        visual_img = generate_celestial_visual(obj_info["visual_type"], selected_obj_name)
+        st.image(visual_img, caption=f"Visual Color & Size Guide: {selected_obj_name}", use_container_width=True)
+
+        c1, c2, c3 = st.columns(3)
+        c1.info(f"**Color & Look:**\n\n{obj_info['color_desc']}")
+        c2.info(f"**Size & Scale:**\n\n{obj_info['size_desc']}")
+        c3.info(f"**Temperature:**\n\n{obj_info['temp_desc']}")
+
+        st.markdown('<div class="mission-card">', unsafe_allow_html=True)
+        st.subheader("Overview")
+        if "Hinglish" in st.session_state.language_mode:
+            st.write(obj_info["summary_hi"])
+        else:
+            st.write(obj_info["summary_en"])
+        st.markdown("</div>", unsafe_allow_html=True)
+
+        if st.button(f"Ask AI for Detailed Explanation about {selected_obj_name}", type="primary"):
+            with st.spinner("AI explanation tayyar ho rahi hai..."):
+                ok, reply = ask_space_explorer_ai(selected_obj_name)
+            if ok:
+                st.session_state.space_explorer_ai_answer = reply
+                st.session_state.space_explorer_last_query = selected_obj_name
+            else:
+                st.error(reply)
+
+    with tab_search:
+        st.write(
+            "Apna sawal English ya Hinglish mein likhein — jaise: "
+            "*'Stars kitne bary hoty hain aur kis color k hoty hain?'*, *'Jupiter ke moons kitne hain?'*, ya *'Saturn rings kya hain?'*"
+        )
+        user_query = st.text_input(
+            "Search Planet, Star, Moon, Sun, or Sky Question:",
+            placeholder="e.g., Sitaray kis color ke hotay hain aur sabse bada star kaunsa hai?",
+        )
+
+        # Quick suggestion buttons
+        s_col1, s_col2, s_col3 = st.columns(3)
+        if s_col1.button("✨ Stars Color & Size"):
+            user_query = "Stars kis color ke hotay hain aur kitne bary hotay hain?"
+        if s_col2.button("🌕 Moon Facts"):
+            user_query = "Moon (Chand) kaisa dikhta hai aur us par kya hai?"
+        if s_col3.button("🪐 Jupiter & Moons"):
+            user_query = "Jupiter planet kitna bada hai aur us ka color kaisa hai?"
+
+        if st.button("Search & Generate Visual + AI Answer", type="primary") or user_query:
+            if not user_query.strip():
+                st.warning("Pehle koi topic ya sawal likhein.")
+            else:
+                q_lower = user_query.lower()
+                if "moon" in q_lower or "chand" in q_lower:
+                    v_type = "moon"
+                elif "jupiter" in q_lower:
+                    v_type = "jupiter"
+                elif "sun" in q_lower or "suraj" in q_lower:
+                    v_type = "sun"
+                elif "star" in q_lower or "sitara" in q_lower or "sitaray" in q_lower:
+                    v_type = "stars_comparison"
+                else:
+                    v_type = "night_sky"
+
+                custom_img = generate_celestial_visual(v_type, user_query)
+                st.image(custom_img, caption=f"Visual Illustration for: {user_query}", use_container_width=True)
+
+                with st.spinner("Groq AI jawab likh raha hai..."):
+                    ok, reply = ask_space_explorer_ai(user_query)
+                if ok:
+                    st.session_state.space_explorer_ai_answer = reply
+                    st.session_state.space_explorer_last_query = user_query
+                else:
+                    st.error(reply)
+
+    if st.session_state.space_explorer_ai_answer:
+        st.divider()
+        st.markdown('<div class="mission-card-accent">', unsafe_allow_html=True)
+        st.subheader(f"AI Explanation: {st.session_state.space_explorer_last_query}")
+        st.markdown(st.session_state.space_explorer_ai_answer)
+        st.markdown("</div>", unsafe_allow_html=True)
+
+
 def render_create_mission() -> None:
-    """Render Feature One – Mission Creator."""
     st.header("🛠️ Create Mission")
-    st.write("Configure your fictional Mars mission parameters and select initial scientific objectives.")
-
     info = st.session_state.mission_info
-    default_duration_idx = (
-        DURATION_OPTIONS.index(info["duration_option"])
-        if info.get("duration_option") in DURATION_OPTIONS
-        else 1
-    )
-    default_type_idx = (
-        MISSION_TYPES.index(info["mission_type"])
-        if info.get("mission_type") in MISSION_TYPES
-        else 0
-    )
-    default_region_idx = (
-        MARS_REGIONS.index(info["region"])
-        if info.get("region") in MARS_REGIONS
-        else 0
-    )
-
     with st.form("mission_creator_form"):
         col_a, col_b = st.columns(2)
         with col_a:
-            mission_name = st.text_input(
-                "Mission Name *",
-                value=info.get("name", ""),
-                placeholder="e.g., Red Horizon Pathfinder",
-            )
-            mission_type = st.selectbox(
-                "Mission Type *",
-                options=MISSION_TYPES,
-                index=default_type_idx,
-            )
-            duration_option = st.selectbox(
-                "Mission Duration *",
-                options=DURATION_OPTIONS,
-                index=default_duration_idx,
-            )
-            custom_days = st.number_input(
-                "Custom Duration (Days) — used if 'Custom duration' is chosen",
-                min_value=1,
-                max_value=2000,
-                value=int(info.get("custom_days", 120)),
-                step=1,
-            )
-
+            mission_name = st.text_input("Mission Name *", value=info.get("name", ""))
+            mission_type = st.selectbox("Mission Type *", MISSION_TYPES, index=MISSION_TYPES.index(info.get("mission_type", MISSION_TYPES[0])))
+            duration_option = st.selectbox("Mission Duration *", DURATION_OPTIONS, index=DURATION_OPTIONS.index(info.get("duration_option", DURATION_OPTIONS[1])))
+            custom_days = st.number_input("Custom Duration (Days)", min_value=1, max_value=2000, value=int(info.get("custom_days", 120)))
         with col_b:
-            budget_mc = st.number_input(
-                "Mission Budget (Fictional Mission Credits - MC) *",
-                min_value=100,
-                max_value=5000,
-                value=int(info.get("budget_mc", 800)),
-                step=25,
-            )
-            region = st.selectbox(
-                "Mission Location / Exploration Region *",
-                options=MARS_REGIONS,
-                index=default_region_idx,
-            )
-            notes = st.text_area(
-                "Mission Notes (Optional)",
-                value=info.get("notes", ""),
-                placeholder="Write a short note about your mission goals...",
-                height=105,
-            )
+            budget_mc = st.number_input("Mission Budget (Mission Credits - MC) *", min_value=100, max_value=5000, value=int(info.get("budget_mc", 800)), step=25)
+            region = st.selectbox("Exploration Region *", MARS_REGIONS, index=MARS_REGIONS.index(info.get("region", MARS_REGIONS[0])))
+            notes = st.text_area("Mission Notes (Optional)", value=info.get("notes", ""), height=105)
 
-        st.markdown("### Select Mission Objectives")
         all_obj_titles = [item["title"] for item in OBJECTIVES_CATALOG]
-        chosen_objectives = st.multiselect(
-            "Choose one or more scientific objectives",
-            options=all_obj_titles,
-            default=[
-                t for t in st.session_state.selected_objectives if t in all_obj_titles
-            ],
-        )
-
+        chosen_objectives = st.multiselect("Select Mission Objectives", all_obj_titles, default=[t for t in st.session_state.selected_objectives if t in all_obj_titles])
         submitted = st.form_submit_button("Save Mission Configuration", type="primary")
 
     if submitted:
-        errors: list[str] = []
-        if not mission_name.strip():
-            errors.append("Mission Name is required.")
-        if budget_mc <= 0:
-            errors.append("Mission Budget must be greater than 0 MC.")
-        if duration_option == "Custom duration" and custom_days <= 0:
-            errors.append("Custom Duration must be at least 1 day.")
-        if not chosen_objectives:
-            errors.append("Please select at least one mission objective.")
-
-        if errors:
-            for err in errors:
-                st.error(err)
+        if not mission_name.strip() or not chosen_objectives:
+            st.error("Mission Name aur kam az kam aik Objective zaroor select karein.")
         else:
             st.session_state.mission_info = {
                 "name": mission_name.strip(),
@@ -1399,80 +1179,32 @@ def render_create_mission() -> None:
             }
             st.session_state.selected_objectives = chosen_objectives
             st.session_state.mission_created = True
-            st.success(f"Mission '{mission_name.strip()}' saved to session state!")
-
-    if st.session_state.mission_created:
-        st.markdown('<div class="mission-card">', unsafe_allow_html=True)
-        st.subheader("Saved Mission Summary")
-        st.write(f"**Name:** {st.session_state.mission_info['name']}")
-        st.write(f"**Type:** {st.session_state.mission_info['mission_type']}")
-        st.write(f"**Duration:** {get_duration_label(st.session_state.mission_info)}")
-        st.write(f"**Budget:** {st.session_state.mission_info['budget_mc']} MC")
-        st.write(f"**Region:** {st.session_state.mission_info['region']}")
-        st.write(
-            "**Objectives:** "
-            + (", ".join(st.session_state.selected_objectives) or "None")
-        )
-        st.markdown("</div>", unsafe_allow_html=True)
+            st.success(f"Mission '{mission_name.strip()}' save ho gaya!")
 
 
 def render_mission_objectives() -> None:
-    """Render Feature Two – Mission Objectives."""
     st.header("🎯 Mission Objectives")
-    st.write(
-        "Select scientific objectives for your mission. Cost values below are **fictional educational "
-        "estimates in Mission Credits (MC)**, not real space agency costs."
-    )
-
     updated_selection: list[str] = []
     cols = st.columns(2)
-
     for idx, obj in enumerate(OBJECTIVES_CATALOG):
         with cols[idx % 2]:
             st.markdown('<div class="mission-card">', unsafe_allow_html=True)
-            render_section_image(obj["image_key"], f"{obj['title']} — visual reference")
+            render_section_image(obj["image_key"], obj["title"])
             st.markdown(f"### {obj['icon']} {obj['title']}")
             st.write(obj["summary"])
-            st.write(f"**Scientific Importance:** {obj['importance']}")
             st.write(f"**Estimated Fictional Cost:** {obj['cost_mc']} MC")
-
-            checked = st.checkbox(
-                f"Select '{obj['title']}'",
-                value=obj["title"] in st.session_state.selected_objectives,
-                key=f"obj_cb_{obj['id']}",
-            )
-            if checked:
+            if st.checkbox(f"Select '{obj['title']}'", value=obj["title"] in st.session_state.selected_objectives, key=f"obj_cb_{obj['id']}"):
                 updated_selection.append(obj["title"])
             st.markdown("</div>", unsafe_allow_html=True)
 
     st.session_state.selected_objectives = updated_selection
-    total_obj_cost = calculate_objectives_cost(updated_selection)
-    mission_budget = int(st.session_state.mission_info.get("budget_mc", 800))
+    st.metric("Estimated Objectives Cost", f"{calculate_objectives_cost(updated_selection)} MC")
 
-    st.divider()
-    m1, m2, m3 = st.columns(3)
-    m1.metric("Selected Objectives", len(updated_selection))
-    m2.metric("Estimated Objectives Cost", f"{total_obj_cost} MC")
-    m3.metric("Mission Budget Reference", f"{mission_budget} MC")
-
-    if total_obj_cost > mission_budget:
-        st.warning(
-            f"Selected objectives estimate ({total_obj_cost} MC) exceeds your current mission budget "
-            f"({mission_budget} MC). Consider adjusting objectives or increasing your budget."
-        )
-
-    st.subheader("Currently Selected Objectives")
-    if updated_selection:
-        for title in updated_selection:
-            st.write(f"- **{title}**")
-    else:
-        st.info("No objectives selected yet. Check one or more cards above.")
-
-    if st.button("Explain Why Selected Objectives Are Scientifically Interesting (AI)", type="primary"):
+    if st.button("Explain Selected Objectives with AI", type="primary"):
         if not updated_selection:
-            st.warning("Select at least one objective first.")
+            st.warning("Pehle koi objective select karein.")
         else:
-            with st.spinner("Asking AI educator about your selected objectives..."):
+            with st.spinner("AI explanation generate ho rahi hai..."):
                 ok, text = run_ai_objective_explanations(updated_selection)
             if ok:
                 st.session_state.ai_objective_explanations = text
@@ -1481,104 +1213,50 @@ def render_mission_objectives() -> None:
 
     if st.session_state.ai_objective_explanations:
         st.markdown('<div class="mission-card-accent">', unsafe_allow_html=True)
-        st.subheader("AI Scientific Rationale")
         st.markdown(st.session_state.ai_objective_explanations)
         st.markdown("</div>", unsafe_allow_html=True)
 
 
 def render_budget_manager() -> None:
-    """Render Feature Three – Mission Budget Manager."""
     st.header("💰 Mission Budget Manager")
-    st.write(
-        "Allocate your fictional budget in **Mission Credits (MC)** across mission categories. "
-        "Allocations are strictly capped so total spending never silently exceeds your budget."
-    )
-
     total_budget = int(st.session_state.mission_info.get("budget_mc", 800))
     current_alloc = dict(st.session_state.budget_allocation)
-
-    # First pass to check if user pushed total above budget via sliders/inputs
     proposed_alloc: dict[str, int] = {}
-    st.subheader("Allocate Budget by Category (MC)")
 
     left_col, right_col = st.columns(2)
     for idx, category in enumerate(BUDGET_CATEGORIES):
         target_col = left_col if idx % 2 == 0 else right_col
-        prev_val = int(current_alloc.get(category, 0))
         with target_col:
-            val = st.slider(
-                label=category,
-                min_value=0,
-                max_value=total_budget,
-                value=min(prev_val, total_budget),
-                step=10,
-                key=f"budget_slider_{idx}",
+            proposed_alloc[category] = int(
+                st.slider(category, 0, total_budget, min(int(current_alloc.get(category, 0)), total_budget), step=10, key=f"budget_slider_{idx}")
             )
-            proposed_alloc[category] = int(val)
 
-    proposed_total = sum(proposed_alloc.values())
-
-    # Enforce strict non-silently-exceeding budget rule
-    if proposed_total > total_budget:
-        excess = proposed_total - total_budget
-        st.error(
-            f"Budget exceeded by {excess} MC! Total proposed allocation ({proposed_total} MC) "
-            f"is higher than your available budget ({total_budget} MC). "
-            f"Please lower one or more category sliders."
-        )
-        # Keep previous valid allocation if available, or cap display cleanly
-        if sum(current_alloc.values()) <= total_budget:
-            active_alloc = current_alloc
-        else:
-            active_alloc = get_default_budget_allocation()
-            st.session_state.budget_allocation = active_alloc
+    if sum(proposed_alloc.values()) > total_budget:
+        st.error(f"Budget limit ({total_budget} MC) se zyada allocation ho rahi hai! Sliders kam karein.")
+        active_alloc = current_alloc if sum(current_alloc.values()) <= total_budget else get_default_budget_allocation()
     else:
         st.session_state.budget_allocation = proposed_alloc
         active_alloc = proposed_alloc
 
-    allocated_budget = sum(active_alloc.values())
-    remaining_budget = total_budget - allocated_budget
-    util_pct = (allocated_budget / total_budget * 100.0) if total_budget > 0 else 0.0
-
-    st.divider()
-    b1, b2, b3, b4 = st.columns(4)
-    b1.metric("Total Available Budget", f"{total_budget} MC")
-    b2.metric("Total Allocated Budget", f"{allocated_budget} MC")
-    b3.metric("Remaining Budget", f"{remaining_budget} MC")
-    b4.metric("Budget Utilization", f"{util_pct:.1f}%")
-
-    st.progress(min(max(util_pct / 100.0, 0.0), 1.0))
-
-    if st.button("Reset Budget Allocations to 0 MC"):
-        st.session_state.budget_allocation = get_default_budget_allocation()
-        st.rerun()
-
-    st.divider()
+    allocated = sum(active_alloc.values())
+    b1, b2, b3 = st.columns(3)
+    b1.metric("Available Budget", f"{total_budget} MC")
+    b2.metric("Allocated Budget", f"{allocated} MC")
+    b3.metric("Remaining Budget", f"{total_budget - allocated} MC")
     render_budget_visualizations(total_budget, active_alloc)
 
 
 def render_mars_environment() -> None:
-    """Render Feature Four – Mars Environment Explorer."""
     st.header("🌌 Mars Environment Explorer")
-    st.write(
-        "Learn key scientific facts about Mars. Values below distinguish planetary averages from "
-        "conditions that shift across seasons, elevations, time of day, and regions."
-    )
-
     topic_names = [item["topic"] for item in ENVIRONMENT_TOPICS]
-    selected_topic = st.selectbox("Jump to or filter a specific topic", options=["All Topics"] + topic_names)
-
-    topics_to_show = (
-        ENVIRONMENT_TOPICS
-        if selected_topic == "All Topics"
-        else [t for t in ENVIRONMENT_TOPICS if t["topic"] == selected_topic]
-    )
+    selected_topic = st.selectbox("Filter Topic", ["All Topics"] + topic_names)
+    topics_to_show = ENVIRONMENT_TOPICS if selected_topic == "All Topics" else [t for t in ENVIRONMENT_TOPICS if t["topic"] == selected_topic]
 
     for item in topics_to_show:
         st.markdown('<div class="mission-card">', unsafe_allow_html=True)
         c_img, c_txt = st.columns([1, 1.8])
         with c_img:
-            render_section_image(item["image_key"], f"{item['topic']} — Mars reference")
+            render_section_image(item["image_key"], item["topic"])
         with c_txt:
             st.markdown(f"### {item['icon']} {item['topic']}")
             st.write(item["explanation"])
@@ -1587,196 +1265,94 @@ def render_mars_environment() -> None:
 
 
 def render_equipment_selection() -> None:
-    """Render Feature Five – Equipment Selection."""
     st.header("🧰 Equipment Selection")
-    st.write(
-        "Choose equipment for your mission. Cost estimates shown are **fictional Mission Credits (MC)** "
-        "for educational planning, not real spacecraft engineering prices."
-    )
-
-    categories = [
-        "Scientific Instruments",
-        "Power Systems",
-        "Communication Systems",
-        "Mobility and Exploration",
-        "Landing and Navigation",
-    ]
+    categories = ["Scientific Instruments", "Power Systems", "Communication Systems", "Mobility and Exploration", "Landing and Navigation"]
     selected_set = set(st.session_state.selected_equipment)
 
     for cat in categories:
         st.subheader(cat)
-        cat_items = [eq for eq in EQUIPMENT_CATALOG if eq["category"] == cat]
         cols = st.columns(2)
-        for idx, eq in enumerate(cat_items):
+        for idx, eq in enumerate([e for e in EQUIPMENT_CATALOG if e["category"] == cat]):
             with cols[idx % 2]:
                 st.markdown('<div class="mission-card">', unsafe_allow_html=True)
-                render_section_image(eq["image_key"], f"{eq['name']} — {cat}")
+                render_section_image(eq["image_key"], eq["name"])
                 st.markdown(f"#### {eq['icon']} {eq['name']}")
                 st.write(eq["description"])
-                st.write(f"**Scientific Purpose:** {eq['scientific_purpose']}")
-                st.write(f"**Fictional Estimated Cost:** {eq['cost_mc']} MC")
-
-                is_checked = st.checkbox(
-                    f"Include {eq['name']}",
-                    value=eq["name"] in selected_set,
-                    key=f"eq_cb_{eq['id']}",
-                )
-                if is_checked:
+                st.write(f"**Cost:** {eq['cost_mc']} MC")
+                if st.checkbox(f"Include {eq['name']}", value=eq["name"] in selected_set, key=f"eq_cb_{eq['id']}"):
                     selected_set.add(eq["name"])
                 else:
                     selected_set.discard(eq["name"])
                 st.markdown("</div>", unsafe_allow_html=True)
 
-    st.session_state.selected_equipment = [
-        eq["name"] for eq in EQUIPMENT_CATALOG if eq["name"] in selected_set
-    ]
-
-    eq_cost = calculate_equipment_cost(st.session_state.selected_equipment)
-    obj_cost = calculate_objectives_cost(st.session_state.selected_objectives)
-    combined_est_cost = eq_cost + obj_cost
-    budget_mc = int(st.session_state.mission_info.get("budget_mc", 800))
-
-    st.divider()
-    e1, e2, e3, e4 = st.columns(4)
-    e1.metric("Selected Equipment", len(st.session_state.selected_equipment))
-    e2.metric("Equipment Est. Cost", f"{eq_cost} MC")
-    e3.metric("Combined Est. (Obj + Eq)", f"{combined_est_cost} MC")
-    e4.metric("Mission Budget", f"{budget_mc} MC")
-
-    if combined_est_cost > budget_mc:
-        st.warning(
-            f"Combined fictional cost of selected objectives and equipment ({combined_est_cost} MC) "
-            f"is above your mission budget ({budget_mc} MC)."
-        )
+    st.session_state.selected_equipment = [eq["name"] for eq in EQUIPMENT_CATALOG if eq["name"] in selected_set]
+    st.metric("Total Selected Equipment Cost", f"{calculate_equipment_cost(st.session_state.selected_equipment)} MC")
 
 
 def render_ai_mission_advisor() -> None:
-    """Render Feature Six – AI Mission Analysis."""
     st.header("🤖 AI Mission Advisor")
-    st.write(
-        "Receive an educational AI evaluation of your mission plan, equipment choices, budget, and "
-        "Martian environment considerations. Analyses are educational and fictional—not official NASA predictions."
-    )
-
-    st.markdown('<div class="mission-card">', unsafe_allow_html=True)
-    st.subheader("Mission Payload Sent to AI Advisor")
     st.code(build_mission_context_payload(), language="text")
-    st.markdown("</div>", unsafe_allow_html=True)
-
     if st.button("Analyze Mission with AI", type="primary"):
-        with st.spinner("Analyzing mission plan with Groq AI..."):
+        with st.spinner("AI Mission Advisor analysis tayyar kar raha hai..."):
             ok, response_text = run_ai_mission_analysis()
         if ok:
             st.session_state.ai_mission_analysis = response_text
-            st.success("AI Mission Analysis completed!")
         else:
             st.error(response_text)
 
     if st.session_state.ai_mission_analysis:
         st.markdown('<div class="mission-card-accent">', unsafe_allow_html=True)
-        st.subheader("AI Mission Analysis Report")
         st.markdown(st.session_state.ai_mission_analysis)
         st.markdown("</div>", unsafe_allow_html=True)
 
 
 def render_mission_simulator() -> None:
-    """Render Feature Seven – Interactive Mission Simulator."""
     st.header("🚀 Mission Simulator")
-    st.write(
-        "Launch a **fictional educational simulation** of your Mars mission. Events shown here are "
-        "learning scenarios—not real-time Mars events or real operational instructions."
-    )
-
-    col_btn1, col_btn2 = st.columns([1.4, 1])
-    with col_btn1:
-        launch_clicked = st.button("Launch Mission Simulation", type="primary", use_container_width=True)
-    with col_btn2:
-        restart_clicked = st.button("Restart Simulation", use_container_width=True)
-
-    if restart_clicked:
-        st.session_state.simulation_data = None
-        st.info("Simulation reset. Click 'Launch Mission Simulation' to run a fresh scenario.")
-
-    if launch_clicked:
-        with st.spinner("Simulating mission phases, Martian environment, and scenario events..."):
+    c1, c2 = st.columns(2)
+    if c1.button("Launch Mission Simulation", type="primary", use_container_width=True):
+        with st.spinner("Mission simulation chal rahi hai..."):
             ok, result = run_interactive_mission_simulation()
         if ok and isinstance(result, dict):
             st.session_state.simulation_data = result
-            st.success("Mission simulation completed!")
         else:
             st.error(str(result))
+    if c2.button("Restart Simulation", use_container_width=True):
+        st.session_state.simulation_data = None
 
     sim = st.session_state.simulation_data
     if sim:
-        st.divider()
-        st.subheader("Mission Progress & Status")
         st.progress(int(sim.get("progress_pct", 88)) / 100.0)
-        st.caption(f"Generated at {sim.get('generated_at', '')} • Fictional Educational Simulation")
-
-        st.subheader("Mission Timeline")
-        t_cols = st.columns(3)
-        for idx, stage in enumerate(sim.get("stages", [])):
-            with t_cols[idx % 3]:
-                st.markdown('<div class="mission-card">', unsafe_allow_html=True)
-                st.markdown(f"**Step {idx + 1}: {stage[0]}**")
-                st.caption(f"Status: {stage[2]}")
-                st.write(stage[1])
-                st.markdown("</div>", unsafe_allow_html=True)
-
-        st.subheader("Educational Scenario Events & Decision Trade-Offs")
-        ev_cols = st.columns(2)
-        for idx, ev in enumerate(sim.get("events", [])):
-            with ev_cols[idx % 2]:
-                st.markdown('<div class="mission-card-accent">', unsafe_allow_html=True)
-                st.markdown(f"**{ev['title']}**")
-                st.caption(f"{ev['category']} • Indicator: {ev['status']}")
-                st.write(ev["detail"])
-                st.markdown("</div>", unsafe_allow_html=True)
-
-        st.subheader("Final Mission Summary & AI Simulation Narrative")
-        st.markdown('<div class="mission-card">', unsafe_allow_html=True)
+        st.subheader("Scenario Events")
+        for ev in sim.get("events", []):
+            st.markdown(f"- **[{ev['status']}] {ev['title']}:** {ev['detail']}")
+        st.subheader("Simulation Narrative")
         st.markdown(sim.get("narrative", ""))
-        st.markdown("</div>", unsafe_allow_html=True)
 
 
 def render_mission_report() -> None:
-    """Render Feature Eight – AI Mission Report."""
     st.header("📄 Mission Report")
-    st.write(
-        "Compile your mission configuration, budget summary, environmental notes, AI analysis, and "
-        "simulation events into a structured report and download it as a `.txt` file."
-    )
-
     if st.button("Generate Mission Report", type="primary"):
         st.session_state.mission_report_text = build_mission_report_text()
-        st.success("Mission Report generated!")
-
     if st.session_state.mission_report_text:
-        st.download_button(
-            label="Download Mission Report (.txt)",
-            data=st.session_state.mission_report_text,
-            file_name="mars_mission_report.txt",
-            mime="text/plain",
-            type="primary",
-        )
-        st.markdown('<div class="mission-card">', unsafe_allow_html=True)
-        st.text_area(
-            "Structured Mission Report Preview",
-            value=st.session_state.mission_report_text,
-            height=460,
-        )
-        st.markdown("</div>", unsafe_allow_html=True)
+        st.download_button("Download Mission Report (.txt)", st.session_state.mission_report_text, "mars_mission_report.txt", "text/plain", type="primary")
+        st.text_area("Report Preview", st.session_state.mission_report_text, height=420)
 
 
 # ---------------------------------------------------------------------------
-# 7. SIDEBAR NAVIGATION & MAIN ENTRYPOINT
+# 7. SIDEBAR & MAIN ENTRYPOINT
 # ---------------------------------------------------------------------------
 def render_sidebar() -> None:
-    """Render sidebar navigation, quick mission status, model setting, and reset controls."""
     with st.sidebar:
-        st.markdown(f"## 🔴 {APP_TITLE}")
+        st.markdown("## 🔴 Space & Mars Explorer AI")
         st.caption(APP_TAGLINE)
         st.divider()
+
+        # Language Selector (Hinglish & English)
+        st.session_state.language_mode = st.selectbox(
+            "🌐 AI Explanation Language",
+            options=["Hinglish (Roman Urdu + English)", "English"],
+            index=0 if "Hinglish" in st.session_state.language_mode else 1,
+        )
 
         current_section = st.session_state.active_section
         selected_section = st.radio(
@@ -1789,37 +1365,19 @@ def render_sidebar() -> None:
             st.rerun()
 
         st.divider()
-        st.markdown("### Active Mission Snapshot")
-        info = st.session_state.mission_info
-        st.write(f"**Mission:** {info.get('name') or 'Untitled'}")
-        st.write(f"**Budget:** {info.get('budget_mc', 0)} MC")
-        st.write(f"**Objectives:** {len(st.session_state.selected_objectives)}")
-        st.write(f"**Equipment:** {len(st.session_state.selected_equipment)}")
-
         with st.expander("AI Model Settings"):
-            model_input = st.text_input(
-                "Groq Model Name",
-                value=st.session_state.groq_model,
-                help="Change the Groq chat model used for analysis and simulation.",
-            )
+            model_input = st.text_input("Groq Model Name", value=st.session_state.groq_model)
             if model_input.strip():
                 st.session_state.groq_model = model_input.strip()
 
-        st.divider()
-        if st.button("Clear Mission / Reset All", use_container_width=True):
+        if st.button("Reset All Data", use_container_width=True):
             reset_mission_state()
             st.session_state.active_section = "Home Dashboard"
             st.rerun()
 
 
 def main() -> None:
-    """Main Streamlit application entry point."""
-    st.set_page_config(
-        page_title=APP_TITLE,
-        page_icon="🔴",
-        layout="wide",
-        initial_sidebar_state="expanded",
-    )
+    st.set_page_config(page_title=APP_TITLE, page_icon="🔴", layout="wide")
     apply_custom_css()
     init_session_state()
     render_sidebar()
@@ -1827,6 +1385,8 @@ def main() -> None:
     section = st.session_state.active_section
     if section == "Home Dashboard":
         render_home_dashboard()
+    elif section == "Solar System, Stars & Sky":
+        render_solar_system_and_sky()
     elif section == "Create Mission":
         render_create_mission()
     elif section == "Mission Objectives":
