@@ -28,7 +28,7 @@ load_dotenv()
 
 APP_TITLE = "Mars Mission Simulator & Space Explorer AI"
 APP_TAGLINE = "Your Mission. Your Decisions. Your Journey to Mars & Beyond."
-DEFAULT_GROQ_MODEL = "llama-3.3-70b-versatile"
+DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b"
 IMAGE_REQUEST_TIMEOUT = 6
 
 NAV_SECTIONS = [
